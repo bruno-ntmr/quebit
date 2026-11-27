@@ -158,6 +158,12 @@ struct ServerWindowContent: View {
             if let pending = model.pendingAdd { handleAdd(pending); model.pendingAdd = nil }
         }
         .onDisappear { session.isInBackground = true }
+        .onChange(of: selection) { _, new in
+            // "Open With" needs the file found on this Mac before its menu is built.
+            if new.count == 1, let hash = new.first, let t = session.store.torrents[hash] {
+                OpenWithCache.shared.prefetch(t, config: session.config)
+            }
+        }
         .onChange(of: session.store.torrents.count) { _, _ in
             selection.formIntersection(session.store.torrents.keys)
         }

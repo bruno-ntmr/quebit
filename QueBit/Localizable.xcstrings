@@ -4,6 +4,16 @@
     "": {
       "shouldTranslate": false
     },
+    "%@ (default)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (по умолчанию)"
+          }
+        }
+      }
+    },
     "%@ is outside the folder shared with this Mac.": {
       "localizations": {
         "ru": {
@@ -771,6 +781,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выбор папки на сервере"
+          }
+        }
+      }
+    },
+    "Choose an application to open “%@”.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите программу, чтобы открыть «%@»."
           }
         }
       }
@@ -2721,6 +2741,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открыть этот сервер"
+          }
+        }
+      }
+    },
+    "Open With": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть с помощью"
           }
         }
       }

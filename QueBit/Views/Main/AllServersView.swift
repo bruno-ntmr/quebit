@@ -79,6 +79,11 @@ struct AllServersContent: View {
             // Adding needs a target server: hand over to the selected one.
             if pending != nil { model.showAllServers = false }
         }
+        .onChange(of: selection) { _, new in
+            if new.count == 1, let g = groups(new).first, let t = g.actions.torrents.first {
+                OpenWithCache.shared.prefetch(t, config: g.session.config)
+            }
+        }
         .onChange(of: allRows.count) { _, _ in
             selection.formIntersection(allRows.map(\.id))
         }
@@ -216,6 +221,9 @@ struct AllServersContent: View {
             Button("Show in Server") { openInServer(ids.first!) }
             if torrents[0].progress >= 1 {
                 Button { g.actions.openContent() } label: { SymbolLabel("Open", .open) }
+                if g.session.config.localAccess != nil {
+                    OpenWithMenu(torrent: torrents[0], config: g.session.config)
+                }
             }
             Button { g.actions.revealInFinder() } label: { SymbolLabel("Show in Finder", .reveal) }
             Divider()
