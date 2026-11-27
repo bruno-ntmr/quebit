@@ -23,42 +23,46 @@ struct SidebarView: View {
                         .tag(SidebarFilter.status(status))
                 }
             }
-            // Our header owns collapsing: it empties the section's data. The system group itself is pinned open
-            // (`.constant(true)`), otherwise a group the outline once saw collapsed keeps hiding the rows.
+            // Our own header rows own collapsing. Sections without a system header get no hover disclosure
+            // (that one sat at the very edge, next to ours) and never remember a collapsed state.
             if session.capabilities.contains(.categories) {
-                Section(isExpanded: .constant(true)) {
+                Section {
+                    headerRow(CollapsibleHeader(title: "Categories", count: counts.categoryNames.count, isExpanded: $categoriesExpanded))
                     ForEach(categoriesExpanded ? [""] + counts.categoryNames : [], id: \.self) { name in
                         row(name.isEmpty ? Text("Uncategorized") : Text(verbatim: name),
                             name.isEmpty ? .uncategorized : .category, counts.category[name] ?? 0)
                             .tag(SidebarFilter.category(name))
                     }
-                } header: {
-                    CollapsibleHeader(title: "Categories", count: counts.categoryNames.count, isExpanded: $categoriesExpanded)
                 }
             }
             if session.capabilities.contains(.tags) {
-                Section(isExpanded: .constant(true)) {
+                Section {
+                    headerRow(CollapsibleHeader(title: "Tags", count: counts.tagNames.count, isExpanded: $tagsExpanded))
                     ForEach(tagsExpanded ? [""] + counts.tagNames : [], id: \.self) { tag in
                         row(tag.isEmpty ? Text("Untagged") : Text(verbatim: tag),
                             tag.isEmpty ? .untagged : .tag, tag.isEmpty ? counts.untagged : (counts.tag[tag] ?? 0))
                             .tag(SidebarFilter.tag(tag))
                     }
-                } header: {
-                    CollapsibleHeader(title: "Tags", count: counts.tagNames.count, isExpanded: $tagsExpanded)
                 }
             }
             if !counts.trackerHosts.isEmpty {
-                Section(isExpanded: .constant(true)) {
+                Section {
+                    headerRow(CollapsibleHeader(title: "Trackers", count: counts.trackerHosts.count, isExpanded: $trackersExpanded))
                     ForEach(trackersExpanded ? counts.trackerHosts : [], id: \.self) { host in
                         row(Text(verbatim: host), .tracker, counts.tracker[host] ?? 0)
                             .tag(SidebarFilter.tracker(host))
                     }
-                } header: {
-                    CollapsibleHeader(title: "Trackers", count: counts.trackerHosts.count, isExpanded: $trackersExpanded)
                 }
             }
         }
         .listStyle(.sidebar)
+    }
+
+    private func headerRow(_ header: CollapsibleHeader) -> some View {
+        header
+            .padding(.top, 10)
+            .selectionDisabled()
+            .listRowSeparator(.hidden)
     }
 
     private func row(_ title: Text, _ symbol: AppSymbol, _ count: Int) -> some View {
@@ -81,6 +85,8 @@ struct CollapsibleHeader: View {
         } label: {
             HStack(spacing: 6) {
                 Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
                 if !isExpanded {
                     Text(verbatim: "\(count)")
                         .numeric(.caption2, weight: .semibold)
@@ -94,7 +100,10 @@ struct CollapsibleHeader: View {
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.tertiary)
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .frame(width: 16)
             }
+            // The chevron lines up with the row counters below instead of hugging the sidebar edge.
+            .padding(.trailing, 2)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
