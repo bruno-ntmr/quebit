@@ -1,0 +1,10 @@
+{"full_update":true,"rid":1,
+"categories":{"Linux":{"name":"Linux","savePath":"/downloads/linux"}},
+"tags":["iso"],
+"trackers":{"https://torrent.ubuntu.com/announce":["aaaa"],"udp://tracker.opentrackr.org:1337/announce":["aaaa","bbbb"]},
+"server_state":{"alltime_dl":134129267734,"alltime_ul":106477495813,"connection_status":"connected","dht_nodes":297,"dl_info_data":23433029794,"dl_info_speed":1200,"dl_rate_limit":0,"free_space_on_disk":5238567919616,"global_ratio":"0.79","queueing":true,"refresh_interval":1500,"total_peer_connections":4,"up_info_data":20825702361,"up_info_speed":300,"up_rate_limit":0,"use_alt_speed_limits":false,"use_subcategories":false},
+"torrents":{
+"aaaa":{"added_on":1790283905,"amount_left":2000,"auto_tmm":false,"availability":3.5,"category":"Linux","comment":"","completed":4000,"completion_on":-1,"content_path":"/downloads/linux/ubuntu.iso","dl_limit":0,"dlspeed":1200,"download_path":"","downloaded":4000,"eta":120,"f_l_piece_prio":false,"force_start":false,"has_metadata":true,"last_activity":1790283999,"magnet_uri":"magnet:?xt=urn:btih:aaaa","name":"ubuntu-26.04-desktop-amd64.iso","num_complete":312,"num_incomplete":40,"num_leechs":6,"num_seeds":48,"priority":1,"private":false,"progress":0.66,"ratio":0.08,"save_path":"/downloads/linux","seen_complete":1790283900,"seq_dl":false,"size":6000,"state":"downloading","super_seeding":false,"tags":"iso, test","time_active":300,"total_size":6200,"tracker":"https://torrent.ubuntu.com/announce","up_limit":0,"uploaded":100,"upspeed":300},
+"bbbb":{"added_on":1790280000,"amount_left":0,"category":"","completion_on":1790281000,"dlspeed":0,"eta":8640000,"has_metadata":true,"name":"Big Buck Bunny","num_complete":10,"num_incomplete":2,"num_leechs":0,"num_seeds":0,"priority":0,"progress":1,"ratio":2.41,"save_path":"/downloads","size":1000,"state":"stalledUP","tags":"","total_size":1000,"tracker":"","upspeed":0},
+"cccc":{"name":"Old paused","state":"pausedDL","progress":0.5,"size":10,"eta":8640000,"priority":2,"tags":"","category":""}
+}}

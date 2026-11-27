@@ -1,0 +1,85 @@
+import Foundation
+
+public enum ContentLayout: String, Sendable, Hashable, CaseIterable, Codable {
+    case original = "Original"
+    case subfolder = "Subfolder"
+    case noSubfolder = "NoSubfolder"
+}
+
+/// Parameters for `torrents/add`.
+public struct AddTorrentRequest: Sendable {
+    public struct TorrentFileUpload: Sendable {
+        public var fileName: String
+        public var data: Data
+        public init(fileName: String, data: Data) { self.fileName = fileName; self.data = data }
+    }
+
+    /// Magnet links or http(s) URLs to .torrent files.
+    public var urls: [String] = []
+    public var files: [TorrentFileUpload] = []
+
+    public var savePath: String?
+    public var category: String?
+    public var tags: [String] = []
+    public var startStopped = false
+    public var skipChecking = false
+    public var sequentialDownload = false
+    public var firstLastPiecePriority = false
+    public var contentLayout: ContentLayout?
+    public var addToTopOfQueue = false
+    public var rename: String?
+
+    public init(urls: [String] = [], files: [TorrentFileUpload] = []) {
+        self.urls = urls
+        self.files = files
+    }
+
+    func formFields() -> [(String, String)] {
+        var f: [(String, String)] = []
+        if !urls.isEmpty { f.append(("urls", urls.joined(separator: "\n"))) }
+        if let savePath, !savePath.isEmpty { f.append(("savepath", savePath)) }
+        if let category { f.append(("category", category)) }
+        if !tags.isEmpty { f.append(("tags", tags.joined(separator: ","))) }
+        // "stopped" is the 5.x name, "paused" the 4.x one; unknown keys are ignored.
+        f.append(("stopped", startStopped ? "true" : "false"))
+        f.append(("paused", startStopped ? "true" : "false"))
+        if skipChecking { f.append(("skip_checking", "true")) }
+        if sequentialDownload { f.append(("sequentialDownload", "true")) }
+        if firstLastPiecePriority { f.append(("firstLastPiecePrio", "true")) }
+        if let contentLayout { f.append(("contentLayout", contentLayout.rawValue)) }
+        if addToTopOfQueue { f.append(("addToTopOfQueue", "true")) }
+        if let rename, !rename.isEmpty { f.append(("rename", rename)) }
+        return f
+    }
+}
+
+/// Minimal multipart/form-data encoder.
+struct MultipartBody {
+    let boundary = "QueBit-\(UUID().uuidString)"
+    private(set) var data = Data()
+
+    var contentType: String { "multipart/form-data; boundary=\(boundary)" }
+
+    mutating func addField(_ name: String, _ value: String) {
+        append("--\(boundary)\r\n")
+        append("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n")
+        append(value)
+        append("\r\n")
+    }
+
+    mutating func addFile(field: String, fileName: String, mimeType: String, content: Data) {
+        let safeName = fileName.replacingOccurrences(of: "\"", with: "_")
+        append("--\(boundary)\r\n")
+        append("Content-Disposition: form-data; name=\"\(field)\"; filename=\"\(safeName)\"\r\n")
+        append("Content-Type: \(mimeType)\r\n\r\n")
+        data.append(content)
+        append("\r\n")
+    }
+
+    mutating func finish() -> Data {
+        append("--\(boundary)--\r\n")
+        return data
+    }
+
+    private mutating func append(_ s: String) { data.append(Data(s.utf8)) }
+}

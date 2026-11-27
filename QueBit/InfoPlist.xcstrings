@@ -1,0 +1,20 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "new", "value" : "QueBit" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "QueBit" } }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "new", "value" : "QueBit connects to qBittorrent servers on your local network." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "QueBit подключается к серверам qBittorrent в вашей локальной сети." } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

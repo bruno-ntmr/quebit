@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- QueBit app icon source. The PNGs are rendered by scripts/make_icon.swift from the same geometry. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2F3A"/><stop offset="1" stop-color="#0E1117"/></linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F87171"/><stop offset="1" stop-color="#B91C1C"/></linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F3F4F6"/><stop offset="1" stop-color="#9CA3AF"/></linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#bg)"/>
+  <path d="M318 600 L318 450 A194 194 0 0 1 706 450 L706 600" fill="none" stroke="url(#red)" stroke-width="150"/>
+  <path d="M318 600 L318 712 M706 600 L706 712" fill="none" stroke="url(#steel)" stroke-width="150"/>
+  <path d="M512 470 L512 690 M444 622 L512 690 L580 622" fill="none" stroke="#FDE68A" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

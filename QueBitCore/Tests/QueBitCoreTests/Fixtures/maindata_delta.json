@@ -1,0 +1,9 @@
+{"rid":2,
+"server_state":{"dl_info_speed":0,"use_alt_speed_limits":true},
+"torrents":{"aaaa":{"progress":1,"state":"stalledUP","dlspeed":0,"amount_left":0,"completion_on":1790284100},"dddd":{"name":"New one","state":"metaDL","progress":0,"size":0,"has_metadata":false}},
+"torrents_removed":["cccc"],
+"categories":{"Movies":{"name":"Movies","savePath":""}},
+"tags_removed":["iso"],
+"tags":["4k"],
+"trackers_removed":["https://torrent.ubuntu.com/announce"]
+}
