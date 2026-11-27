@@ -765,6 +765,16 @@
         }
       }
     },
+    "Clear Recent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить недавние"
+          }
+        }
+      }
+    },
     "Click to set the global download limit": {
       "localizations": {
         "ru": {
@@ -2866,6 +2876,16 @@
         }
       }
     },
+    "Recent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недавние"
+          }
+        }
+      }
+    },
     "Reconnect": {
       "localizations": {
         "ru": {
@@ -3183,6 +3203,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Как на сервере"
+          }
+        }
+      }
+    },
+    "Server download folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папка загрузок сервера"
           }
         }
       }

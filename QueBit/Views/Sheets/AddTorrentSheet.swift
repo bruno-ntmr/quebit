@@ -12,6 +12,9 @@ struct AddTorrentSheet: View {
     @State private var links = ""
     @State private var files: [LoadedTorrent] = []
     @State private var savePath = ""
+    /// The server's own download folder, shown as the first suggestion.
+    @State private var serverDefault: String?
+    @State private var recentPaths: [String] = []
     @State private var category = ""
     @State private var tags = ""
     @State private var startNow = true
@@ -108,11 +111,34 @@ struct AddTorrentSheet: View {
                 GridRow {
                     label("Save to")
                     HStack(spacing: 6) {
-                        TextField("Save to", text: $savePath, prompt: Text("Server default"))
+                        TextField("Save to", text: $savePath, prompt: Text(verbatim: serverDefault ?? ""))
                             .labelsHidden()
                             .textFieldStyle(.roundedBorder)
                             .truncationMode(.head)
-                        Button("Browse…") { browsing = true }
+                        Menu {
+                            if let serverDefault {
+                                Section("Server download folder") {
+                                    Button { savePath = serverDefault } label: { Text(verbatim: serverDefault) }
+                                }
+                            }
+                            let recent = recentPaths.filter { $0 != serverDefault }
+                            if !recent.isEmpty {
+                                Section("Recent") {
+                                    ForEach(recent, id: \.self) { path in
+                                        Button { savePath = path } label: { Text(verbatim: path) }
+                                    }
+                                }
+                                Divider()
+                                Button("Clear Recent") { recentPaths = []; RecentSavePaths.clear(session.id) }
+                            }
+                            Divider()
+                            Button("Browse…") { browsing = true }
+                        } label: {
+                            Text("Browse…")
+                        } primaryAction: {
+                            browsing = true
+                        }
+                        .fixedSize()
                     }
                 }
                 if session.capabilities.contains(.categories) {
@@ -220,6 +246,14 @@ struct AddTorrentSheet: View {
     // MARK: Actions
 
     private func load() {
+        recentPaths = RecentSavePaths.load(session.id)
+        savePath = recentPaths.first ?? ""
+        let client = session.client
+        Task {
+            guard let path = try? await client.defaultSavePath(), !path.isEmpty else { return }
+            serverDefault = path
+            if savePath.isEmpty { savePath = path }
+        }
         links = pending.links.joined(separator: "\n")
         files = pending.files.compactMap(Self.read)
         if let clip = NSPasteboard.general.string(forType: .string), links.isEmpty, files.isEmpty,
@@ -242,7 +276,8 @@ struct AddTorrentSheet: View {
         defer { busy = false }
 
         var request = AddTorrentRequest(urls: linkList, files: files.map { .init(fileName: $0.fileName, data: $0.data) })
-        request.savePath = savePath.isEmpty ? nil : savePath
+        let chosenPath = savePath.trimmingCharacters(in: .whitespaces)
+        request.savePath = chosenPath.isEmpty ? nil : chosenPath
         request.category = category.isEmpty ? nil : category
         request.tags = tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         request.sequentialDownload = sequential
@@ -263,6 +298,7 @@ struct AddTorrentSheet: View {
         do {
             let req = request
             try await session.run { try await $0.add(req) }
+            if !chosenPath.isEmpty { RecentSavePaths.remember(chosenPath, for: session.id) }
             if needsFileSelection, let meta = single {
                 try await applyFileSelection(hash: meta.infoHashV1, start: startNow)
             }
@@ -472,4 +508,21 @@ struct FolderPickerSheet: View {
             }
         }
     }
+}
+
+/// Last folders torrents were added to, per server (most recent first).
+enum RecentSavePaths {
+    private static func key(_ server: UUID) -> String { "add.recentPaths.\(server.uuidString)" }
+
+    static func load(_ server: UUID) -> [String] {
+        UserDefaults.standard.stringArray(forKey: key(server)) ?? []
+    }
+
+    static func remember(_ path: String, for server: UUID) {
+        var list = load(server).filter { $0 != path }
+        list.insert(path, at: 0)
+        UserDefaults.standard.set(Array(list.prefix(8)), forKey: key(server))
+    }
+
+    static func clear(_ server: UUID) { UserDefaults.standard.removeObject(forKey: key(server)) }
 }
