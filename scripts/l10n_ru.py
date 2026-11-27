@@ -169,7 +169,7 @@ RU = {
     # all servers, magnet files, dock, shortcuts, quick add
     "%lld of %lld connected": "Подключено %lld из %lld",
     "%lld torrents": {"one": "%lld торрент", "few": "%lld торрента", "many": "%lld торрентов", "other": "%lld торрента"},
-    "All Servers": "Все серверы", "Open This Server": "Открыть этот сервер", "Show in Server": "Показать на сервере",
+    "All Servers": "Все серверы", "Layout": "Структура", "No Files": "Нет файлов", "Open This Server": "Открыть этот сервер", "Show in Server": "Показать на сервере",
     "Copy Name": "Копировать имя", "Copy Magnet Link": "Копировать magnet-ссылку",
     "Deleting files from disk cannot be undone.": "Удаление файлов с диска нельзя отменить.",
     "Choose files after metadata is received": "Выбрать файлы после получения метаданных",

@@ -57,7 +57,7 @@ struct AddTorrentSheet: View {
         Group {
             if let magnetStage { magnetView(magnetStage) } else { form }
         }
-        .frame(width: 820, height: 600)
+        .frame(width: 860, height: 560)
         .onAppear(perform: load)
     }
 
@@ -65,11 +65,11 @@ struct AddTorrentSheet: View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 0) {
                 optionsColumn
-                    .frame(width: 320)
+                    .frame(width: 340)
                     .padding(20)
                 Divider()
                 contentColumn
-                    .frame(minWidth: 380, maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .padding(20)
             }
             Divider()
@@ -84,7 +84,8 @@ struct AddTorrentSheet: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(!hasInput || busy)
             }
-            .padding(16)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "torrent") ?? .data],
                       allowsMultipleSelection: true) { result in
@@ -98,39 +99,61 @@ struct AddTorrentSheet: View {
     // MARK: Columns
 
     private var optionsColumn: some View {
-        Form {
-            Section {
-                LabeledContent("Server") { Text(verbatim: session.config.name) }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Save to")
-                    HStack {
-                        TextField("Save to", text: $savePath, prompt: Text("Default"))
+        VStack(alignment: .leading, spacing: 18) {
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
+                GridRow {
+                    label("Server")
+                    Text(verbatim: session.config.name).fontWeight(.medium).lineLimit(1)
+                }
+                GridRow {
+                    label("Save to")
+                    HStack(spacing: 6) {
+                        TextField("Save to", text: $savePath, prompt: Text("Server default"))
                             .labelsHidden()
-                            .font(.callout.monospaced())
+                            .textFieldStyle(.roundedBorder)
+                            .truncationMode(.head)
                         Button("Browse…") { browsing = true }
                     }
                 }
                 if session.capabilities.contains(.categories) {
-                Picker("Category", selection: $category) {
-                    Text("None").tag("")
-                    ForEach(session.store.categories.keys.sorted(), id: \.self) { Text(verbatim: $0).tag($0) }
-                }
-                .onChange(of: category) { _, new in
-                    if let p = session.store.categories[new]?.savePath, !p.isEmpty { savePath = p }
-                }
+                    GridRow {
+                        label("Category")
+                        Picker("Category", selection: $category) {
+                            Text("Uncategorized").tag("")
+                            ForEach(session.store.categories.keys.sorted(), id: \.self) { Text(verbatim: $0).tag($0) }
+                        }
+                        .labelsHidden()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .onChange(of: category) { _, new in
+                            if let p = session.store.categories[new]?.savePath, !p.isEmpty { savePath = p }
+                        }
+                    }
                 }
                 if session.capabilities.contains(.tags) {
-                TextField("Tags", text: $tags, prompt: Text("Comma-separated"))
+                    GridRow {
+                        label("Tags")
+                        TextField("Tags", text: $tags, prompt: Text("Comma-separated"))
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                    }
                 }
                 if session.capabilities.contains(.contentLayout) {
-                Picker("Content layout", selection: $layout) {
-                    Text("Original").tag(ContentLayout.original)
-                    Text("Create subfolder").tag(ContentLayout.subfolder)
-                    Text("Don't create subfolder").tag(ContentLayout.noSubfolder)
-                }
+                    GridRow {
+                        label("Layout")
+                        Picker("Content layout", selection: $layout) {
+                            Text("Original").tag(ContentLayout.original)
+                            Text("Create subfolder").tag(ContentLayout.subfolder)
+                            Text("Don't create subfolder").tag(ContentLayout.noSubfolder)
+                        }
+                        .labelsHidden()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             }
-            Section {
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
                 Toggle("Start download", isOn: $startNow)
                 // These add options exist only in qBittorrent's torrents/add.
                 if session.kind == .qBittorrent {
@@ -140,37 +163,56 @@ struct AddTorrentSheet: View {
                     Toggle("Add to top of queue", isOn: $topOfQueue)
                 }
             }
+            .toggleStyle(.checkbox)
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
-        .formStyle(.columns)
+    }
+
+    private func label(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .foregroundStyle(.secondary)
+            .gridColumnAlignment(.trailing)
     }
 
     @ViewBuilder private var contentColumn: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("Magnet links or URLs").font(.headline)
             TextEditor(text: $links)
                 .font(.callout.monospaced())
-                .frame(height: 70)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .frame(height: 64)
+                .background(.background.secondary, in: .rect(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
             if singleMagnet != nil {
                 Toggle("Choose files after metadata is received", isOn: $magnetChooseFiles)
+                    .toggleStyle(.checkbox)
                     .font(.callout)
             }
-            HStack {
+            HStack(alignment: .firstTextBaseline) {
                 Text("Torrent files").font(.headline)
                 Spacer()
                 Button("Choose Files…") { importing = true }
             }
+            .padding(.top, 10)
             if let meta = single {
                 FileChooser(meta: meta, unwanted: $unwanted)
             } else if files.isEmpty {
-                Text("Drop .torrent files on the main window or choose them here.")
-                    .font(.callout).foregroundStyle(.secondary)
-                Spacer()
+                ContentUnavailableView {
+                    Label("No Files", systemImage: "doc.badge.plus")
+                } description: {
+                    Text("Drop .torrent files on the main window or choose them here.")
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.background.secondary, in: .rect(cornerRadius: 8))
             } else {
                 List(files) { f in
-                    Text(verbatim: f.meta?.name ?? f.fileName)
+                    Label { Text(verbatim: f.meta?.name ?? f.fileName).lineLimit(1).truncationMode(.middle) }
+                        icon: { Image(systemName: "doc") }
                 }
                 .listStyle(.bordered)
+                .alternatingRowBackgrounds(.disabled)
             }
         }
     }
@@ -393,6 +435,7 @@ private struct FileChooser: View {
                 }
             }
             .listStyle(.bordered)
+            .alternatingRowBackgrounds(.disabled)
             Text("Will download \(Fmt.bytes(selected.reduce(0) { $0 + $1.size })) of \(Fmt.bytes(total)) · \(selected.count) of \(entries.count) files")
                 .font(.caption)
                 .foregroundStyle(.secondary)
