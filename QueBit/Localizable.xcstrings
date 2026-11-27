@@ -96,6 +96,22 @@
         }
       }
     },
+    "%lld of %lld connected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld of %2$lld connected"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключено %lld из %lld"
+          }
+        }
+      }
+    },
     "%lld of %lld files · %@": {
       "localizations": {
         "en": {
@@ -108,6 +124,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld из %lld файлов · %@"
+          }
+        }
+      }
+    },
+    "%lld torrents": {
+      "localizations": {
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld торрента"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld торрентов"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld торрент"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld торрента"
+                }
+              }
+            }
           }
         }
       }
@@ -345,6 +395,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Все"
+          }
+        }
+      }
+    },
+    "All Servers": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все серверы"
           }
         }
       }
@@ -675,6 +735,26 @@
         }
       }
     },
+    "Choose files after metadata is received": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать файлы после получения метаданных"
+          }
+        }
+      }
+    },
+    "Choose files to download": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите файлы для загрузки"
+          }
+        }
+      }
+    },
     "Choose…": {
       "localizations": {
         "ru": {
@@ -701,6 +781,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Нажмите, чтобы задать общий лимит отдачи"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть"
           }
         }
       }
@@ -920,6 +1010,26 @@
         }
       }
     },
+    "Copy Magnet Link": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копировать magnet-ссылку"
+          }
+        }
+      }
+    },
+    "Copy Name": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копировать имя"
+          }
+        }
+      }
+    },
     "Could not read the server response.": {
       "localizations": {
         "ru": {
@@ -1134,6 +1244,16 @@
         }
       }
     },
+    "Deleting files from disk cannot be undone.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удаление файлов с диска нельзя отменить."
+          }
+        }
+      }
+    },
     "Details": {
       "localizations": {
         "ru": {
@@ -1280,6 +1400,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Загрузка"
+          }
+        }
+      }
+    },
+    "Download All Files": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачать все файлы"
           }
         }
       }
@@ -1472,6 +1602,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Получение метаданных"
+          }
+        }
+      }
+    },
+    "Fetching metadata from peers…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Получаем метаданные от пиров…"
           }
         }
       }
@@ -2045,6 +2185,16 @@
         }
       }
     },
+    "Metadata hasn't arrived yet": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Метаданные пока не пришли"
+          }
+        }
+      }
+    },
     "Metadata received": {
       "localizations": {
         "ru": {
@@ -2475,6 +2625,16 @@
         }
       }
     },
+    "Open This Server": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть этот сервер"
+          }
+        }
+      }
+    },
     "Original": {
       "localizations": {
         "ru": {
@@ -2636,6 +2796,16 @@
         }
       }
     },
+    "Quick Look": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Быстрый просмотр"
+          }
+        }
+      }
+    },
     "Quit": {
       "localizations": {
         "ru": {
@@ -2712,6 +2882,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Убрать"
+          }
+        }
+      }
+    },
+    "Remove Torrent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить торрент"
           }
         }
       }
@@ -2853,6 +3033,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сохранить в"
+          }
+        }
+      }
+    },
+    "Saved list — updating…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённый список — обновляем…"
           }
         }
       }
@@ -3047,6 +3237,16 @@
         }
       }
     },
+    "Show download count and progress on the Dock icon": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Число загрузок и прогресс на иконке в Dock"
+          }
+        }
+      }
+    },
     "Show in Finder": {
       "localizations": {
         "ru": {
@@ -3057,12 +3257,32 @@
         }
       }
     },
+    "Show in Server": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать на сервере"
+          }
+        }
+      }
+    },
     "Show in menu bar": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Показывать в строке меню"
+          }
+        }
+      }
+    },
+    "Show options when adding": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать параметры при добавлении"
           }
         }
       }
@@ -3084,6 +3304,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Показать детали торрента"
+          }
+        }
+      }
+    },
+    "Show/Hide Details": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать/скрыть детали"
+          }
+        }
+      }
+    },
+    "Shown from the last session until the server responds.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показан список с прошлого запуска, пока сервер не ответит."
           }
         }
       }
@@ -3154,6 +3394,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Запустить"
+          }
+        }
+      }
+    },
+    "Start Download": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начать загрузку"
           }
         }
       }
@@ -3348,6 +3598,26 @@
         }
       }
     },
+    "The torrent has been added. Its file list appears as soon as the server receives it.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Торрент добавлен. Список файлов появится, как только сервер его получит."
+          }
+        }
+      }
+    },
+    "The torrent stays on the server and will download all files once metadata arrives. You can deselect files later in the details.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Торрент остался на сервере и скачает все файлы, когда придут метаданные. Лишние файлы можно отключить потом в деталях."
+          }
+        }
+      }
+    },
     "Theme": {
       "localizations": {
         "ru": {
@@ -3424,6 +3694,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Слишком много неудачных попыток входа. Сервер временно заблокировал этот адрес."
+          }
+        }
+      }
+    },
+    "Torrent": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Торрент"
           }
         }
       }
@@ -3785,6 +4065,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Когда время простоя раздачи достигнет, мин"
+          }
+        }
+      }
+    },
+    "When off, magnet links and .torrent files opened from Finder or a browser are added right away with the server's defaults.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если выключено, magnet-ссылки и .torrent-файлы из Finder или браузера добавляются сразу с настройками сервера по умолчанию."
           }
         }
       }

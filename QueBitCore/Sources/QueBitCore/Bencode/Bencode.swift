@@ -182,9 +182,27 @@ public struct MagnetLink: Sendable, Hashable {
               c.scheme?.lowercased() == "magnet" else { return nil }
         let items = c.queryItems ?? []
         let xt = items.first { $0.name == "xt" && ($0.value ?? "").hasPrefix("urn:btih:") }?.value
-        infoHash = xt.map { String($0.dropFirst("urn:btih:".count)).lowercased() }
+        infoHash = xt.map { Self.normalizeHash(String($0.dropFirst("urn:btih:".count))) }
         displayName = items.first { $0.name == "dn" }?.value
         trackers = items.filter { $0.name == "tr" }.compactMap(\.value)
         guard infoHash != nil || items.contains(where: { $0.name == "xt" }) else { return nil }
+    }
+
+    /// Hex (40 chars) stays as is; base32 (32 chars, RFC 4648) is converted to hex.
+    static func normalizeHash(_ value: String) -> String {
+        guard value.count == 32 else { return value.lowercased() }
+        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
+        var bits = 0, buffer = 0
+        var bytes: [UInt8] = []
+        for ch in value.uppercased() {
+            guard let v = alphabet.firstIndex(of: ch) else { return value.lowercased() }
+            buffer = (buffer << 5) | v
+            bits += 5
+            if bits >= 8 {
+                bits -= 8
+                bytes.append(UInt8((buffer >> bits) & 0xFF))
+            }
+        }
+        return bytes.map { String(format: "%02x", $0) }.joined()
     }
 }

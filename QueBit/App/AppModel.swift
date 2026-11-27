@@ -14,6 +14,9 @@ final class AppModel {
     /// Links/files opened from Finder or the browser, waiting for the Add sheet.
     var pendingAdd: PendingAdd?
 
+    /// A torrent to select in the main window (from a notification click).
+    var reveal: (server: UUID, hash: String)?
+
     /// Visible columns, order and widths of the torrent table. Shared by the table (header menu,
     /// drag to reorder/resize) and View › Columns, and kept across launches.
     var columns = TorrentColumns.load() {
@@ -36,13 +39,38 @@ final class AppModel {
         selectedServerID = servers.first { $0.id == saved }?.id ?? servers.first?.id
         for session in sessions.values where session.config.connectOnLaunch { session.connect() }
         selectedSession?.connect()
+        notifier.onAction = { [weak self] server, hash, action in self?.handleNotification(server: server, hash: hash, action: action) }
     }
+
+    private func handleNotification(server: UUID, hash: String, action: Notifier.Action) {
+        guard let session = sessions[server] else { return }
+        if selectedServerID != server { select(server) }
+        reveal = (server, hash)
+        guard action != .show, let torrent = session.store.torrents[hash] else { return }
+        let config = session.config
+        Task {
+            do {
+                if action == .open { try await LocalFiles.open(torrent, config: config) }
+                else { try await LocalFiles.revealInFinder([torrent], config: config) }
+            } catch {
+                session.commandError = error.localizedDescription
+            }
+        }
+    }
+
+    /// One merged list of every server's torrents instead of a single server.
+    var showAllServers = UserDefaults.standard.bool(forKey: SettingsKey.allServers) {
+        didSet { UserDefaults.standard.set(showAllServers, forKey: SettingsKey.allServers) }
+    }
+
+    var canShowAllServers: Bool { servers.count > 1 }
 
     var selectedSession: ServerSession? {
         selectedServerID.flatMap { sessions[$0] }
     }
 
     func select(_ id: UUID) {
+        showAllServers = false
         selectedServerID = id
         sessions[id]?.connect()
     }
@@ -87,7 +115,15 @@ final class AppModel {
         }
     }
 
+    /// Called when the app quits: writes every list synchronously.
+    func saveCaches() {
+        for session in sessions.values where session.store.rid > 0 {
+            ListCache.saveNow(session.store.snapshot, for: session.id)
+        }
+    }
+
     func removeServer(_ id: UUID) throws {
+        ListCache.remove(id)
         sessions[id]?.disconnect()
         sessions[id] = nil
         servers.removeAll { $0.id == id }
@@ -111,8 +147,9 @@ final class AppModel {
     @discardableResult
     private func makeSession(_ config: ServerConfig) -> ServerSession {
         let session = ServerSession(config: config, password: password(for: config.id))
-        session.onSync = { [notifier] session, change in
-            notifier.handle(change, server: session.config.name)
+        session.onSync = { [notifier, weak self] session, change in
+            notifier.handle(change, server: session.config)
+            if let self { DockProgress.update(Array(self.sessions.values)) }
         }
         sessions[config.id] = session
         return session

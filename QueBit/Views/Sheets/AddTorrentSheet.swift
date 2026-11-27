@@ -25,6 +25,15 @@ struct AddTorrentSheet: View {
     @State private var error: String?
     @State private var importing = false
     @State private var browsing = false
+    @AppStorage(SettingsKey.magnetChooseFiles) private var magnetChooseFiles = true
+    /// Magnet flow: added → waiting for metadata → choosing files.
+    @State private var magnetStage: MagnetStage?
+
+    enum MagnetStage: Equatable {
+        case waiting(hash: String)
+        case choosing(hash: String, files: [FileNode.Entry])
+        case failed(hash: String)
+    }
 
     struct LoadedTorrent: Identifiable {
         let id = UUID()
@@ -35,11 +44,24 @@ struct AddTorrentSheet: View {
 
     private var single: TorrentMetainfo? { files.count == 1 && links.isEmpty ? files.first?.meta : nil }
     private var hasInput: Bool { !linkList.isEmpty || !files.isEmpty }
+    /// A single magnet link whose files can be picked once the server has fetched metadata.
+    private var singleMagnet: MagnetLink? {
+        guard files.isEmpty, linkList.count == 1, let m = MagnetLink(linkList[0]), m.infoHash?.count == 40 else { return nil }
+        return m
+    }
     private var linkList: [String] {
         links.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
     var body: some View {
+        Group {
+            if let magnetStage { magnetView(magnetStage) } else { form }
+        }
+        .frame(width: 820, height: 600)
+        .onAppear(perform: load)
+    }
+
+    private var form: some View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 0) {
                 optionsColumn
@@ -64,8 +86,6 @@ struct AddTorrentSheet: View {
             }
             .padding(16)
         }
-        .frame(width: 820, height: 600)
-        .onAppear(perform: load)
         .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "torrent") ?? .data],
                       allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { files += urls.compactMap(Self.read) }
@@ -131,6 +151,10 @@ struct AddTorrentSheet: View {
                 .font(.callout.monospaced())
                 .frame(height: 70)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(.separator))
+            if singleMagnet != nil {
+                Toggle("Choose files after metadata is received", isOn: $magnetChooseFiles)
+                    .font(.callout)
+            }
             HStack {
                 Text("Torrent files").font(.headline)
                 Spacer()
@@ -187,12 +211,23 @@ struct AddTorrentSheet: View {
         // Deselecting files needs the torrent to exist first: add stopped, set priorities, then start.
         let needsFileSelection = single != nil && !unwanted.isEmpty
         request.startStopped = !startNow || needsFileSelection
+        let magnet = magnetChooseFiles ? singleMagnet : nil
+        if magnet != nil {
+            // qBittorrent stops by itself once metadata arrives; Transmission only fetches it while running.
+            request.startStopped = false
+            if session.kind == .qBittorrent { request.stopCondition = "MetadataReceived" }
+        }
 
         do {
             let req = request
             try await session.run { try await $0.add(req) }
             if needsFileSelection, let meta = single {
                 try await applyFileSelection(hash: meta.infoHashV1, start: startNow)
+            }
+            if let hash = magnet?.infoHash {
+                session.refreshNow()
+                await waitForMetadata(hash: hash)
+                return
             }
             dismiss()
         } catch {
@@ -214,17 +249,133 @@ struct AddTorrentSheet: View {
     }
 }
 
-/// Checkbox tree for a local .torrent before adding.
+// MARK: - Magnet metadata
+
+extension AddTorrentSheet {
+    @ViewBuilder fileprivate func magnetView(_ stage: MagnetStage) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            switch stage {
+            case .waiting:
+                Spacer()
+                HStack { Spacer(); ProgressView().controlSize(.large); Spacer() }
+                Text("Fetching metadata from peers…").font(.title3.weight(.semibold)).frame(maxWidth: .infinity)
+                Text("The torrent has been added. Its file list appears as soon as the server receives it.")
+                    .foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                Spacer()
+            case .failed:
+                Spacer()
+                Text("Metadata hasn't arrived yet").font(.title3.weight(.semibold)).frame(maxWidth: .infinity)
+                Text("The torrent stays on the server and will download all files once metadata arrives. You can deselect files later in the details.")
+                    .foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                Spacer()
+            case .choosing(_, let entries):
+                Text("Choose files to download").font(.title3.weight(.semibold))
+                FileChooser(entries: entries, unwanted: $unwanted)
+            }
+            Divider()
+            HStack {
+                if let error { Text(verbatim: error).foregroundStyle(Color("StatusError")).lineLimit(2) }
+                Spacer()
+                if busy { ProgressView().controlSize(.small) }
+                switch stage {
+                case .waiting(let hash):
+                    Button("Remove Torrent", role: .destructive) { Task { await remove(hash) } }
+                    Button("Download All Files") { Task { await finishMagnet(hash: hash, unwanted: []) } }
+                        .keyboardShortcut(.defaultAction)
+                case .failed:
+                    Button("Close") { dismiss() }.keyboardShortcut(.defaultAction)
+                case .choosing(let hash, _):
+                    Button("Remove Torrent", role: .destructive) { Task { await remove(hash) } }
+                    Button(startNow ? "Start Download" : "Done") { Task { await finishMagnet(hash: hash, unwanted: unwanted) } }
+                        .keyboardShortcut(.defaultAction)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(busy || unwantedAll)
+                }
+            }
+        }
+        .padding(20)
+        .interactiveDismissDisabled()
+    }
+
+    private var unwantedAll: Bool {
+        if case .choosing(_, let entries) = magnetStage { return !entries.isEmpty && entries.allSatisfy { unwanted.contains($0.index) } }
+        return false
+    }
+
+    fileprivate func waitForMetadata(hash: String) async {
+        magnetStage = .waiting(hash: hash)
+        unwanted = []
+        let client = session.client
+        let deadline = Date.now.addingTimeInterval(180)
+        while Date.now < deadline {
+            guard case .waiting = magnetStage else { return }   // user chose "Download All"
+            if let list = try? await client.files(hash: hash), !list.isEmpty {
+                // Transmission starts downloading right away: hold it while the user decides.
+                if session.kind != .qBittorrent { try? await client.stop([hash]) }
+                guard case .waiting = magnetStage else { return }
+                magnetStage = .choosing(hash: hash, files: list.map {
+                    .init(index: $0.index, path: $0.name, size: $0.size, progress: 0, priority: .normal)
+                })
+                return
+            }
+            try? await Task.sleep(for: .seconds(1))
+        }
+        if case .waiting = magnetStage {
+            if session.kind == .qBittorrent, startNow { try? await client.start([hash]) }
+            magnetStage = .failed(hash: hash)
+        }
+    }
+
+    fileprivate func finishMagnet(hash: String, unwanted: Set<Int>) async {
+        busy = true
+        defer { busy = false }
+        let leaving = magnetStage
+        magnetStage = nil
+        do {
+            let client = session.client
+            if !unwanted.isEmpty { try await client.setFilePriority(hash: hash, fileIndexes: Array(unwanted), .doNotDownload) }
+            // qBittorrent: stopCondition may not have fired yet — start clears it. Transmission: was stopped above.
+            if startNow { try await client.start([hash]) } else { try await client.stop([hash]) }
+            session.refreshNow()
+            dismiss()
+        } catch {
+            magnetStage = leaving
+            self.error = userMessage(for: error)
+        }
+    }
+
+    fileprivate func remove(_ hash: String) async {
+        magnetStage = nil
+        try? await session.client.delete([hash], deleteFiles: true)
+        session.refreshNow()
+        dismiss()
+    }
+}
+
+/// Checkbox tree of files before the download starts.
 private struct FileChooser: View {
-    let meta: TorrentMetainfo
+    let entries: [FileNode.Entry]
     @Binding var unwanted: Set<Int>
 
-    var body: some View {
-        let nodes = FileNode.tree(meta.files.map {
+    init(entries: [FileNode.Entry], unwanted: Binding<Set<Int>>) {
+        self.entries = entries
+        _unwanted = unwanted
+    }
+
+    init(meta: TorrentMetainfo, unwanted: Binding<Set<Int>>) {
+        self.init(entries: meta.files.map {
             .init(index: $0.index, path: meta.isMultiFile ? "\(meta.name)/\($0.path)" : $0.path,
-                  size: $0.size, progress: 0, priority: unwanted.contains($0.index) ? .doNotDownload : .normal)
+                  size: $0.size, progress: 0, priority: .normal)
+        }, unwanted: unwanted)
+    }
+
+    var body: some View {
+        let nodes = FileNode.tree(entries.map {
+            .init(index: $0.index, path: $0.path, size: $0.size, progress: 0,
+                  priority: unwanted.contains($0.index) ? .doNotDownload : .normal)
         })
-        let selected = meta.files.filter { !unwanted.contains($0.index) }
+        let selected = entries.filter { !unwanted.contains($0.index) }
+        let total = entries.reduce(Int64(0)) { $0 + $1.size }
         VStack(alignment: .leading, spacing: 6) {
             List {
                 OutlineGroup(nodes, children: \.children) { node in
@@ -242,7 +393,7 @@ private struct FileChooser: View {
                 }
             }
             .listStyle(.bordered)
-            Text("Will download \(Fmt.bytes(selected.reduce(0) { $0 + $1.size })) of \(Fmt.bytes(meta.totalSize)) · \(selected.count) of \(meta.files.count) files")
+            Text("Will download \(Fmt.bytes(selected.reduce(0) { $0 + $1.size })) of \(Fmt.bytes(total)) · \(selected.count) of \(entries.count) files")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

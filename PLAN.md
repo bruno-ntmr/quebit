@@ -153,3 +153,12 @@ QueBit.app
 - **Local Network privacy** (macOS 15+): первый запрос вызовет системный запрос разрешения — нужен понятный текст.
 - **Host header / CSRF валидация** qBittorrent может отклонять запросы с «чужим» Referer — шлём Referer = базовый URL сервера.
 - **Большие торренты** (10k+ файлов) — дерево строим лениво, `files` запрашиваем по требованию.
+
+## Сборка и выпуск
+
+- **CI** (`.github/workflows/ci.yml`): на каждый push/PR — тесты ядра (`swift test --skip Live`) и сборка Release без подписи на `macos-26`.
+- **Релиз** (`scripts/release.sh`): архив → подпись Developer ID (hardened runtime уже включён) → notarytool → stapler → zip и dmg.
+  Нужны сертификат «Developer ID Application» и профиль нотаризации `xcrun notarytool store-credentials QueBit-notary …`.
+  Запуск: `TEAM_ID=XXXXXXXXXX scripts/release.sh 0.2`.
+- Release-сборки хранят пароли в Keychain, Debug — в файле (`PlainFilePasswordStore`).
+- **Автообновление**: Sparkle подключается, когда будет решено, где хостить appcast и архивы (GitHub Releases подойдут); до этого — ручные обновления.

@@ -6,6 +6,7 @@ struct TorrentActions {
     let session: ServerSession
     let hashes: Set<String>
     let present: (MainSheet) -> Void
+    var quickLook: () -> Void = {}
 
     var isEmpty: Bool { hashes.isEmpty }
     private var list: [String] { Array(hashes) }
@@ -71,6 +72,7 @@ struct TorrentContextMenu: View {
 
         if let single, single.progress >= 1 {
             Button { actions.openContent() } label: { SymbolLabel("Open", .open) }
+            Button { actions.quickLook() } label: { Label("Quick Look", systemImage: "eye") }
         }
         Button { actions.revealInFinder() } label: { SymbolLabel("Show in Finder", .reveal) }
 

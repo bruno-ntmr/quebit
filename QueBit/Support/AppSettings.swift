@@ -9,8 +9,12 @@ enum SettingsKey {
     static let selectedServer = "servers.selected"
     static let notifyCompleted = "notifications.completed"
     static let notifyErrors = "notifications.errors"
+    static let dockProgress = "dock.progress"
+    static let inspectorTab = "inspector.tab"
+    static let allServers = "window.allServers"
     static let showAddOptions = "add.showOptions"
     static let suggestClipboardMagnets = "add.clipboardMagnets"
+    static let magnetChooseFiles = "add.magnetChooseFiles"
 }
 
 enum AppTheme: String, CaseIterable, Identifiable {

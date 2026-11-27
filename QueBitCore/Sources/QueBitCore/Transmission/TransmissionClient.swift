@@ -120,20 +120,20 @@ public actor TransmissionClient: TorrentBackend {
             freeSpace = free["size-bytes"]?.int64 ?? 0
         }
 
-        var torrents: [Torrent] = []
+        var torrents: [String: JSONObject] = [:]
         var trackers: [String: Set<String>] = [:]
         var tags = Set<String>()
         for case .object(let t) in got["torrents"]?.array ?? [] {
             guard let hash = t["hashString"]?.string else { continue }
-            torrents.append(Torrent(hash: hash, raw: Self.mapTorrent(t, speedBytes: speedBytes)))
+            torrents[hash] = Self.mapTorrent(t, speedBytes: speedBytes)
             for case .object(let tracker) in t["trackerStats"]?.array ?? [] {
                 if let url = tracker["announce"]?.string { trackers[url, default: []].insert(hash) }
             }
             for case .string(let label) in t["labels"]?.array ?? [] { tags.insert(label) }
         }
-        let state = ServerState(raw: Self.mapServerState(session: session, stats: stats, freeSpace: freeSpace, speedBytes: speedBytes))
+        let state = Self.mapServerState(session: session, stats: stats, freeSpace: freeSpace, speedBytes: speedBytes)
         var next = store
-        let change = next.replace(torrents: torrents, serverState: state, tags: tags, trackers: trackers)
+        let change = next.replace(raw: torrents, rawServerState: state, tags: tags, trackers: trackers)
         return (next, change)
     }
 

@@ -80,6 +80,9 @@ struct ServerMenu: View {
     var body: some View {
         Menu {
             Section("Servers") {
+                if model.canShowAllServers {
+                    Button("All Servers") { model.showAllServers = true }
+                }
                 ForEach(model.servers) { server in
                     Toggle(isOn: Binding(get: { server.id == model.selectedServerID }, set: { _ in model.select(server.id) })) {
                         Text(verbatim: server.name)
@@ -155,6 +158,10 @@ struct StatusBar: View {
                 Label("Alternative limits", systemImage: "tortoise").foregroundStyle(Color("IconAltSpeed"))
             }
             Text("DHT: \(s.dhtNodes)")
+            if session.isShowingCachedList {
+                Label("Saved list — updating…", systemImage: "clock.arrow.circlepath")
+                    .help(Text("Shown from the last session until the server responds."))
+            }
             Spacer()
             Text("Downloaded: \(Fmt.bytes(s.allTimeDownloaded))")
             Text("Uploaded: \(Fmt.bytes(s.allTimeUploaded))")

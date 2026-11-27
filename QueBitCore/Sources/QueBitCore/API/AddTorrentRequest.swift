@@ -28,6 +28,8 @@ public struct AddTorrentRequest: Sendable {
     public var contentLayout: ContentLayout?
     public var addToTopOfQueue = false
     public var rename: String?
+    /// qBittorrent ≥ 4.6: "MetadataReceived" / "FilesChecked" — the torrent stops by itself then.
+    public var stopCondition: String?
 
     public init(urls: [String] = [], files: [TorrentFileUpload] = []) {
         self.urls = urls
@@ -49,6 +51,7 @@ public struct AddTorrentRequest: Sendable {
         if let contentLayout { f.append(("contentLayout", contentLayout.rawValue)) }
         if addToTopOfQueue { f.append(("addToTopOfQueue", "true")) }
         if let rename, !rename.isEmpty { f.append(("rename", rename)) }
+        if let stopCondition { f.append(("stopCondition", stopCondition)) }
         return f
     }
 }

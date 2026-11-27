@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import QueBitCore
 
 struct TorrentTableView: View {
@@ -7,6 +8,9 @@ struct TorrentTableView: View {
     @Binding var selection: Set<String>
     let present: (MainSheet) -> Void
     let showInspector: () -> Void
+    let quickLook: () -> Void
+    /// A row to scroll to once (e.g. after a notification click); reset by the table.
+    @Binding var scrollTarget: String?
 
     @State private var sortOrder = TorrentSort.load()
     @Environment(AppModel.self) private var model
@@ -30,13 +34,20 @@ struct TorrentTableView: View {
 
     var body: some View {
         @Bindable var model = model
-        Table(sortedTorrents, selection: $selection, sortOrder: $sortOrder, columnCustomization: $model.columns) {
+        ScrollViewReader { proxy in
+        Table(of: Torrent.self, selection: $selection, sortOrder: $sortOrder, columnCustomization: $model.columns) {
             primaryColumns
             secondaryColumns
+        } rows: {
+            ForEach(sortedTorrents) { torrent in
+                TableRow(torrent)
+                    .itemProvider { dragProvider(for: torrent) }
+            }
         }
         .contextMenu(forSelectionType: String.self) { hashes in
             if !hashes.isEmpty {
-                TorrentContextMenu(actions: TorrentActions(session: session, hashes: hashes, present: present))
+                TorrentContextMenu(actions: TorrentActions(session: session, hashes: hashes, present: present,
+                                                           quickLook: quickLook))
             }
         } primaryAction: { _ in
             showInspector()
@@ -44,12 +55,44 @@ struct TorrentTableView: View {
         // Alternating backgrounds also paint empty filler stripes below the last row.
         .alternatingRowBackgrounds(.disabled)
         .onChange(of: sortOrder) { _, new in TorrentSort.save(new) }
+        .onKeyPress(.space) {
+            guard !selection.isEmpty else { return .ignored }
+            quickLook()
+            return .handled
+        }
         .onDeleteCommand {
             if !selection.isEmpty { present(.delete(selection)) }
         }
         .overlay {
             if torrents.isEmpty { EmptyTableView(session: session) }
         }
+        .onChange(of: scrollTarget, initial: true) { _, target in
+            guard let target else { return }
+            Task { @MainActor in
+                proxy.scrollTo(target, anchor: .center)
+                scrollTarget = nil
+            }
+        }
+        }
+    }
+
+    /// Finished torrents drag out as their real files (into Finder, a player, Mail…), resolved through
+    /// the server's file-access mapping only when the drop asks for the data.
+    private func dragProvider(for torrent: Torrent) -> NSItemProvider? {
+        let config = session.config
+        guard torrent.progress >= 1, config.localAccess != nil else { return nil }
+        let provider = NSItemProvider()
+        provider.suggestedName = torrent.name
+        let type: UTType = FileKind.of(torrent) == .folder ? .folder : .data
+        provider.registerFileRepresentation(for: type, visibility: .all, openInPlace: true) { completion in
+            nonisolated(unsafe) let completion = completion
+            Task { @MainActor in
+                do { completion(try await LocalFiles.localURL(of: torrent, config: config), true, nil) }
+                catch { completion(nil, false, error) }
+            }
+            return nil
+        }
+        return provider
     }
 
     @TableColumnBuilder<Torrent, KeyPathComparator<Torrent>>

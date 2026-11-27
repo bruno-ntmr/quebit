@@ -57,6 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        model?.saveCaches()
+    }
+
     /// With the menu bar item hidden there is no other way back into the app, so quit with the last window.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         MenuBarMode(rawValue: UserDefaults.standard.string(forKey: SettingsKey.menuBarMode) ?? "") == .hidden
@@ -95,6 +99,10 @@ struct AppCommands: Commands {
             .keyboardShortcut("o", modifiers: [.command, .shift])
         }
         CommandGroup(after: .sidebar) {
+            Toggle("All Servers", isOn: Binding(get: { model.showAllServers }, set: { model.showAllServers = $0 }))
+                .keyboardShortcut("0", modifiers: .command)
+                .disabled(!model.canShowAllServers)
+            Divider()
             Picker("Torrent details", selection: $detailsPlacement) {
                 ForEach(DetailsPlacement.allCases) { Text($0.title).tag($0) }
             }
@@ -109,6 +117,7 @@ struct AppCommands: Commands {
                 Button("Restore Default Columns") { model.columns = TableColumnCustomization<Torrent>() }
             }
         }
+        TorrentCommands()
         CommandMenu("Transfers") {
             Button("Toggle Alternative Speed Limits") {
                 model.selectedSession?.perform { try await $0.toggleAltSpeedLimits() }
@@ -122,6 +131,67 @@ struct AppCommands: Commands {
                 NotificationCenter.default.post(name: .serverPreferences, object: nil)
             }
             .keyboardShortcut(",", modifiers: [.command, .option])
+        }
+    }
+}
+
+/// What the Torrent menu acts on: the selection of the focused main window.
+struct TorrentCommandTarget {
+    let actions: TorrentActions
+    let toggleDetails: () -> Void
+}
+
+extension FocusedValues {
+    @Entry var torrentCommands: TorrentCommandTarget?
+}
+
+/// Torrent menu: keyboard shortcuts for the selected torrents.
+struct TorrentCommands: Commands {
+    @FocusedValue(\.torrentCommands) private var target
+    @AppStorage(SettingsKey.inspectorTab) private var tab: InspectorTab = .general
+
+    var body: some Commands {
+        CommandMenu("Torrent") {
+            let a = target?.actions
+            let none = a?.isEmpty ?? true
+            let single = a?.torrents.count == 1 ? a?.torrents.first : nil
+            let finished = (single?.progress ?? 0) >= 1
+            Button("Start") { a?.start() }
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(!(a?.canStart ?? false))
+            Button("Stop") { a?.stop() }
+                .keyboardShortcut(".", modifiers: .command)
+                .disabled(!(a?.canStop ?? false))
+            Button("Force Recheck") { a?.recheck() }
+                .keyboardShortcut("r", modifiers: [.command, .option])
+                .disabled(none)
+            Button("Delete…") { a?.delete() }
+                .keyboardShortcut(.delete, modifiers: .command)
+                .disabled(none)
+            Divider()
+            Button("Open") { a?.openContent() }
+                .keyboardShortcut(.downArrow, modifiers: .command)
+                .disabled(!finished)
+            Button("Quick Look") { a?.quickLook() }
+                .keyboardShortcut("y", modifiers: .command)
+                .disabled(!finished)
+            Button("Show in Finder") { a?.revealInFinder() }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+                .disabled(none)
+            Button("Set Location…") { a?.setLocation() }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(none)
+            Button("Rename…") { a?.rename() }
+                .disabled(single == nil)
+            Divider()
+            Button("Show/Hide Details") { target?.toggleDetails() }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(target == nil)
+            ForEach(Array(InspectorTab.allCases.enumerated()), id: \.element) { i, t in
+                Button(t.title) { tab = t }
+                    .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
+                    .disabled(target == nil)
+            }
         }
     }
 }

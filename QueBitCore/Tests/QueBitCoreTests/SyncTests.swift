@@ -12,6 +12,26 @@ func decodeMainData(_ name: String) throws -> MainDataResponse {
 }
 
 @Suite struct MainDataStoreTests {
+    @Test func snapshotRoundTrip() throws {
+        var store = MainDataStore()
+        store.apply(try decodeMainData("maindata_full"))
+        let data = try JSONEncoder().encode(store.snapshot)
+        let restored = MainDataStore(snapshot: try JSONDecoder().decode(MainDataStore.Snapshot.self, from: data))
+        #expect(restored.rid == 0, "first sync after restore must be a full update")
+        #expect(restored.torrents.count == store.torrents.count)
+        #expect(restored.torrents["aaaa"]?.name == store.torrents["aaaa"]?.name)
+        #expect(restored.torrents["aaaa"]?.progress == 0.66)
+        #expect(restored.torrents["aaaa"]?.downloadSpeed == 0, "live speeds are not restored")
+        #expect(restored.serverState.downloadSpeed == 0)
+        #expect(restored.categories.keys.sorted() == store.categories.keys.sorted())
+        #expect(restored.tags == store.tags)
+
+        // A full update on top of the restored list doesn't report completions.
+        var next = restored
+        let change = next.apply(try decodeMainData("maindata_full"))
+        #expect(change.isFullUpdate)
+    }
+
     @Test func fullUpdateBuildsModels() throws {
         var store = MainDataStore()
         let change = store.apply(try decodeMainData("maindata_full"))

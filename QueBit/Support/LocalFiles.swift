@@ -54,39 +54,69 @@ enum LocalFiles {
         }
     }
 
+    /// Resolved mapped folders, kept open (security scope started) for the whole session: Quick Look,
+    /// drag & drop and "Open" hand the file to other apps, which read it after our call returns.
+    private static var openRoots: [Data: URL] = [:]
+
+    private static func root(for access: LocalAccess) async throws -> URL {
+        if let root = openRoots[access.bookmark],
+           FileManager.default.fileExists(atPath: root.path(percentEncoded: false)) {
+            return root
+        }
+        let root = try await resolveRoot(access)
+        guard root.startAccessingSecurityScopedResource() else { throw Failure.unreachable }
+        openRoots[access.bookmark] = root
+        return root
+    }
+
     /// Local URL of a server path (file or folder) under the mapped folder.
-    static func localURL(for serverPath: String, config: ServerConfig) async throws -> (url: URL, root: URL) {
+    static func localURL(for serverPath: String, config: ServerConfig) async throws -> URL {
         guard let access = config.localAccess else { throw Failure.notConfigured }
         guard let components = access.relativeComponents(of: serverPath) else {
             throw Failure.outsideMappedFolder(serverPath)
         }
-        let root = try await resolveRoot(access)
-        guard root.startAccessingSecurityScopedResource() else { throw Failure.unreachable }
+        let root = try await root(for: access)
         let url = components.reduce(root) { $0.appending(path: $1) }
         guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
-            root.stopAccessingSecurityScopedResource()
             throw Failure.missing(url.path(percentEncoded: false))
         }
-        return (url, root)
+        return url
+    }
+
+    static func localURL(of torrent: Torrent, config: ServerConfig) async throws -> URL {
+        try await localURL(for: contentPath(of: torrent), config: config)
     }
 
     /// Opens the torrent's content with the default app (a folder opens in Finder).
     static func open(_ torrent: Torrent, config: ServerConfig) async throws {
-        let (url, root) = try await localURL(for: contentPath(of: torrent), config: config)
-        defer { root.stopAccessingSecurityScopedResource() }
-        NSWorkspace.shared.open(url)
+        NSWorkspace.shared.open(try await localURL(of: torrent, config: config))
     }
 
     static func revealInFinder(_ torrents: [Torrent], config: ServerConfig) async throws {
         var urls: [URL] = []
-        var roots: [URL] = []
-        defer { roots.forEach { $0.stopAccessingSecurityScopedResource() } }
-        for t in torrents {
-            let (url, root) = try await localURL(for: contentPath(of: t), config: config)
-            urls.append(url)
-            roots.append(root)
-        }
+        for t in torrents { urls.append(try await localURL(of: t, config: config)) }
         NSWorkspace.shared.activateFileViewerSelecting(urls)
+    }
+
+    /// What Quick Look should show: the file itself, or for a folder torrent its largest file
+    /// (the movie rather than the .nfo next to it).
+    static func previewURL(of torrent: Torrent, config: ServerConfig) async throws -> URL {
+        let url = try await localURL(of: torrent, config: config)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false), isDirectory: &isDirectory),
+              isDirectory.boolValue else { return url }
+        return await Task.detached(priority: .userInitiated) {
+            var best: (URL, Int) = (url, -1)
+            let keys: [URLResourceKey] = [.fileSizeKey, .isRegularFileKey]
+            let walker = FileManager.default.enumerator(at: url, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])
+            var visited = 0
+            while let item = walker?.nextObject() as? URL, visited < 2000 {
+                visited += 1
+                guard let values = try? item.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
+                if let size = values.fileSize, size > best.1 { best = (item, size) }
+            }
+            return best.0
+        }.value
     }
 
     /// `content_path` is the file for single-file torrents and the root folder otherwise.

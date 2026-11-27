@@ -76,6 +76,11 @@ private struct GeneralSettings: View {
                 }
             }
             Section("Adding Torrents") {
+                VStack(alignment: .leading, spacing: 2) {
+                    Toggle("Show options when adding", isOn: $showAddOptions)
+                    Text("When off, magnet links and .torrent files opened from Finder or a browser are added right away with the server's defaults.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Toggle("Suggest magnet links from the clipboard", isOn: $clipboardMagnets)
             }
         }
@@ -115,11 +120,18 @@ private struct IconStyleCard: View {
 private struct NotificationSettings: View {
     @AppStorage(SettingsKey.notifyCompleted) private var completed = true
     @AppStorage(SettingsKey.notifyErrors) private var errors = true
+    @AppStorage(SettingsKey.dockProgress) private var dock = true
 
     var body: some View {
         Form {
-            Toggle("Download complete", isOn: $completed)
-            Toggle("Torrent error", isOn: $errors)
+            Section("Notifications") {
+                Toggle("Download complete", isOn: $completed)
+                Toggle("Torrent error", isOn: $errors)
+            }
+            Section {
+                Toggle("Show download count and progress on the Dock icon", isOn: $dock)
+                    .onChange(of: dock) { _, _ in DockProgress.update([]) }
+            }
         }
         .formStyle(.grouped)
     }

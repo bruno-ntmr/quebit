@@ -62,7 +62,7 @@ struct InspectorContainer: View {
     let session: ServerSession
     let selection: Set<String>
     var layout: InspectorLayout = .narrow
-    @SceneStorage("inspector.tab") private var tab: InspectorTab = .general
+    @AppStorage(SettingsKey.inspectorTab) private var tab: InspectorTab = .general
 
     var body: some View {
         if selection.count == 1, let hash = selection.first, let torrent = session.store.torrents[hash] {

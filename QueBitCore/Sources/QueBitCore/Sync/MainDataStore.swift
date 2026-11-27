@@ -129,6 +129,51 @@ public struct MainDataStore: Sendable {
         return change
     }
 
+    /// Same as `replace(torrents:…)` but keeps the raw dictionaries, so the store can be cached.
+    @discardableResult
+    public mutating func replace(raw: [String: JSONObject], rawServerState: JSONObject, tags: Set<String>,
+                                 trackers: [String: Set<String>]) -> Change {
+        rawTorrents = raw
+        self.rawServerState = rawServerState
+        rawCategories = [:]
+        return replace(torrents: raw.map { Torrent(hash: $0.key, raw: $0.value) }, serverState: ServerState(raw: rawServerState),
+                       tags: tags, trackers: trackers)
+    }
+
+    // MARK: Cache
+
+    /// What is saved on disk so the list appears instantly on the next launch.
+    public struct Snapshot: Codable, Sendable {
+        public var torrents: [String: JSONObject]
+        public var serverState: JSONObject
+        public var categories: [String: JSONObject]
+        public var tags: [String]
+        public var trackers: [String: [String]]
+    }
+
+    public var snapshot: Snapshot {
+        Snapshot(torrents: rawTorrents, serverState: rawServerState, categories: rawCategories,
+                 tags: tags.sorted(), trackers: trackers.mapValues { $0.sorted() })
+    }
+
+    /// Restores a cached list. Live values (speeds, ETA) are zeroed; `rid` stays 0, so the first
+    /// sync is a full update that replaces everything without firing "completed" notifications.
+    public init(snapshot s: Snapshot) {
+        let stale: JSONObject = ["dlspeed": .number(0), "upspeed": .number(0), "eta": .number(8_640_000)]
+        for (hash, var raw) in s.torrents {
+            raw.merge(patch: stale)
+            rawTorrents[hash] = raw
+            torrents[hash] = Torrent(hash: hash, raw: raw)
+        }
+        rawServerState = s.serverState
+        rawServerState.merge(patch: ["dl_info_speed": .number(0), "up_info_speed": .number(0)])
+        serverState = ServerState(raw: rawServerState)
+        rawCategories = s.categories
+        categories = Dictionary(uniqueKeysWithValues: s.categories.map { ($0.key, TorrentCategory(name: $0.key, raw: $0.value)) })
+        tags = Set(s.tags)
+        trackers = s.trackers.mapValues(Set.init)
+    }
+
     /// Host (e.g. "tracker.opentrackr.org") → hashes; built from all trackers of every torrent.
     public var hashesByTrackerHost: [String: Set<String>] {
         var result: [String: Set<String>] = [:]

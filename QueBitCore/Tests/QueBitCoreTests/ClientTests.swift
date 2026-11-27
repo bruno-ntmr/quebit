@@ -203,6 +203,10 @@ extension URLRequest {
         #expect(m.displayName == "Ubuntu 26.04")
         #expect(m.trackers == ["udp://t1", "udp://t2"])
         #expect(MagnetLink("https://example.org") == nil)
+        // base32 info-hash (32 chars) → hex
+        let b32 = try #require(MagnetLink("magnet:?xt=urn:btih:AGYMLZHBNYLJNS5JWWX2O6EKUAHGNFMA"))
+        #expect(b32.infoHash?.count == 40)
+        #expect(b32.infoHash == "01b0c5e4e16e1696cba9b5afa7788aa00e669580")
     }
 
     @Test func filePriorityFromServer() {

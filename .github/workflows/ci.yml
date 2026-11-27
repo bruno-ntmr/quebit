@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    # macOS 26 SDK is required (the app targets macOS 26 only).
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app && xcodebuild -version
+
+      - name: Core tests
+        working-directory: QueBitCore
+        run: swift test --skip Live
+
+      - name: Build app
+        run: |
+          xcodebuild -project QueBit.xcodeproj -scheme QueBit -configuration Release \
+            -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build

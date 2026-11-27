@@ -21,7 +21,7 @@ struct FileNode: Identifiable, Hashable {
         return children?.flatMap(\.fileIndexes) ?? []
     }
 
-    struct Entry {
+    struct Entry: Equatable {
         let index: Int
         let path: String
         let size: Int64

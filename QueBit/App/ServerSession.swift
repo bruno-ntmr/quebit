@@ -42,9 +42,19 @@ final class ServerSession: Identifiable {
     @ObservationIgnored private var failures = 0
     @ObservationIgnored private var waitGeneration = 0
 
+    @ObservationIgnored private var lastCacheSave = Date.distantPast
+
     init(config: ServerConfig, password: String) {
         self.config = config
         self.client = BackendFactory.make(config, password: password)
+        if let cached = ListCache.load(config.id) { store = cached }
+    }
+
+    /// Saves the list for an instant start next time; at most every 30 s unless forced.
+    func saveCache(force: Bool = false) {
+        guard store.rid > 0, force || Date.now.timeIntervalSince(lastCacheSave) > 30 else { return }
+        lastCacheSave = .now
+        ListCache.save(store.snapshot, for: config.id)
     }
 
     var torrents: Dictionary<String, Torrent>.Values { store.torrents.values }
@@ -81,6 +91,7 @@ final class ServerSession: Identifiable {
         self.config = config
         client = BackendFactory.make(config, password: password)
         store = MainDataStore()
+        ListCache.remove(config.id)
         appVersion = nil
         capabilities = []
         if wasRunning || config.connectOnLaunch { connect() }
@@ -122,6 +133,7 @@ final class ServerSession: Identifiable {
                 status = .connected
                 failures = 0
                 onSync?(self, change)
+                saveCache()
             } catch is CancellationError {
                 return
             } catch {
@@ -174,7 +186,39 @@ final class ServerSession: Identifiable {
         refreshNow()
     }
 
+    /// True while the list comes from the cache and hasn't been refreshed by the server yet.
+    var isShowingCachedList: Bool { store.rid == 0 && !store.torrents.isEmpty }
+
     func torrents(for hashes: Set<String>) -> [Torrent] {
         hashes.compactMap { store.torrents[$0] }
     }
+}
+
+/// Last known torrent list per server, in Application Support (inside the sandbox container).
+enum ListCache {
+    private static var folder: URL {
+        URL.applicationSupportDirectory.appending(path: "QueBit/ListCache", directoryHint: .isDirectory)
+    }
+    private static func file(_ id: UUID) -> URL { folder.appending(path: "\(id.uuidString).json") }
+
+    static func load(_ id: UUID) -> MainDataStore? {
+        guard let data = try? Data(contentsOf: file(id)),
+              let snapshot = try? JSONDecoder().decode(MainDataStore.Snapshot.self, from: data) else { return nil }
+        return MainDataStore(snapshot: snapshot)
+    }
+
+    static func save(_ snapshot: MainDataStore.Snapshot, for id: UUID) {
+        let url = file(id)
+        Task.detached(priority: .utility) {
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? JSONEncoder().encode(snapshot).write(to: url, options: .atomic)
+        }
+    }
+
+    static func saveNow(_ snapshot: MainDataStore.Snapshot, for id: UUID) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(snapshot).write(to: file(id), options: .atomic)
+    }
+
+    static func remove(_ id: UUID) { try? FileManager.default.removeItem(at: file(id)) }
 }

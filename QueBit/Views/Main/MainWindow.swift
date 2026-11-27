@@ -1,4 +1,5 @@
 import SwiftUI
+import QuickLook
 import UniformTypeIdentifiers
 import QueBitCore
 
@@ -33,7 +34,9 @@ struct MainWindow: View {
 
     var body: some View {
         Group {
-            if let session = model.selectedSession {
+            if model.showAllServers, model.canShowAllServers {
+                AllServersContent()
+            } else if let session = model.selectedSession {
                 ServerWindowContent(session: session)
                     .id(session.id)
             } else {
@@ -61,6 +64,8 @@ struct ServerWindowContent: View {
     @SceneStorage("inspector.visible") private var showInspector = true
     @State private var sheet: MainSheet?
     @State private var importingFile = false
+    @State private var quickLookURL: URL?
+    @State private var scrollTarget: String?
     @AppStorage(SettingsKey.detailsPlacement) private var detailsPlacement: DetailsPlacement = .trailing
     @AppStorage("details.width") private var detailsWidth: Double = 340
     /// Bottom panel height as a share of the content height, so it keeps its proportion when the window resizes.
@@ -73,7 +78,7 @@ struct ServerWindowContent: View {
     }
 
     private var actions: TorrentActions {
-        TorrentActions(session: session, hashes: selection, present: { sheet = $0 })
+        TorrentActions(session: session, hashes: selection, present: { sheet = $0 }, quickLook: quickLookSelection)
     }
 
     var body: some View {
@@ -86,7 +91,8 @@ struct ServerWindowContent: View {
                 }
         } detail: {
             let table = TorrentTableView(session: session, torrents: rows, selection: $selection,
-                                         present: { sheet = $0 }, showInspector: { showInspector = true })
+                                         present: { sheet = $0 }, showInspector: { showInspector = true },
+                                         quickLook: quickLookSelection, scrollTarget: $scrollTarget)
             // Details are shown only while something is selected, so the list gets the room otherwise.
             // A plain split view (not `.inspector`) keeps the toolbar and search field spanning the window.
             let detailsVisible = showInspector && !selection.isEmpty
@@ -126,13 +132,15 @@ struct ServerWindowContent: View {
         .searchable(text: $search, placement: .toolbar, prompt: Text("Filter by name"))
         .toolbar { MainToolbar(session: session, actions: actions, showInspector: $showInspector,
                                addFile: { importingFile = true }, addLink: { sheet = .add(PendingAdd(links: [], files: [])) }) }
+        .quickLookPreview($quickLookURL)
+        .focusedSceneValue(\.torrentCommands, TorrentCommandTarget(actions: actions, toggleDetails: { showInspector.toggle() }))
         .sheet(item: $sheet) { sheet in
             sheetView(sheet)
         }
         .fileImporter(isPresented: $importingFile, allowedContentTypes: [UTType(filenameExtension: "torrent") ?? .data],
                       allowsMultipleSelection: true) { result in
             if case .success(let urls) = result, !urls.isEmpty {
-                sheet = .add(PendingAdd(links: [], files: urls))
+                handleAdd(PendingAdd(links: [], files: urls))
             }
         }
         .onDrop(of: [.fileURL, .url], isTargeted: nil, perform: handleDrop)
@@ -143,17 +151,25 @@ struct ServerWindowContent: View {
             Text(session.commandError ?? "")
         }
         .onChange(of: model.pendingAdd) { _, pending in
-            if let pending { sheet = .add(pending); model.pendingAdd = nil }
+            if let pending { handleAdd(pending); model.pendingAdd = nil }
         }
         .onAppear {
             session.isInBackground = false
-            if let pending = model.pendingAdd { sheet = .add(pending); model.pendingAdd = nil }
+            if let pending = model.pendingAdd { handleAdd(pending); model.pendingAdd = nil }
         }
         .onDisappear { session.isInBackground = true }
         .onChange(of: session.store.torrents.count) { _, _ in
             selection.formIntersection(session.store.torrents.keys)
         }
         .onReceive(NotificationCenter.default.publisher(for: .addTorrentFile)) { _ in importingFile = true }
+        .onChange(of: model.reveal?.hash, initial: true) { _, _ in
+            guard let reveal = model.reveal, reveal.server == session.id else { return }
+            model.reveal = nil
+            filter = .status(.all)
+            search = ""
+            selection = [reveal.hash]
+            scrollTarget = reveal.hash
+        }
         .onReceive(NotificationCenter.default.publisher(for: .serverPreferences)) { _ in
             if session.capabilities.contains(.serverPreferences) { sheet = .serverPreferences }
         }
@@ -182,6 +198,31 @@ struct ServerWindowContent: View {
         case .newCategory(let hashes): NewCategorySheet(session: session, hashes: hashes)
         case .newTag(let hashes): NewTagSheet(session: session, hashes: hashes)
         case .serverPreferences: ServerPreferencesSheet(session: session)
+        }
+    }
+
+    /// With "Show options when adding" off, links and files go straight to the server with its defaults.
+    private func handleAdd(_ pending: PendingAdd) {
+        let quick = !(UserDefaults.standard.object(forKey: SettingsKey.showAddOptions) as? Bool ?? true)
+        guard quick, !(pending.links.isEmpty && pending.files.isEmpty) else { sheet = .add(pending); return }
+        var files: [AddTorrentRequest.TorrentFileUpload] = []
+        for url in pending.files {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            if let data = try? Data(contentsOf: url) { files.append(.init(fileName: url.lastPathComponent, data: data)) }
+        }
+        let request = AddTorrentRequest(urls: pending.links, files: files)
+        session.perform { try await $0.add(request) }
+    }
+
+    /// Space / "Quick Look": previews the selected finished torrent (largest file of a folder torrent).
+    private func quickLookSelection() {
+        if quickLookURL != nil { quickLookURL = nil; return }   // space again closes, like Finder
+        guard let hash = selection.first, let torrent = session.store.torrents[hash] else { return }
+        let config = session.config
+        Task {
+            do { quickLookURL = try await LocalFiles.previewURL(of: torrent, config: config) }
+            catch { session.commandError = error.localizedDescription }
         }
     }
 
