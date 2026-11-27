@@ -50,7 +50,7 @@ struct MenuBarView: View {
             Spacer()
         }
         HStack(spacing: 10) {
-            speedCard(title: "Download", value: s.downloadSpeed, color: Color("StatusDownloading"))
+            speedCard(title: "Download", value: s.downloadSpeed, color: Color.download)
             speedCard(title: "Upload", value: s.uploadSpeed, color: Color("StatusSeeding"))
         }
         Toggle(isOn: Binding(get: { s.useAltSpeedLimits }, set: { _ in session.perform { try await $0.toggleAltSpeedLimits() } })) {

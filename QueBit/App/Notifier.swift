@@ -121,7 +121,7 @@ private final class DockProgressView: NSView {
         let inner = bar.insetBy(dx: 2, dy: 2)
         var filled = inner
         filled.size.width = max(inner.height, inner.width * min(max(fraction, 0), 1))
-        (NSColor(named: "ProgressEnd") ?? .systemOrange).setFill()
+        (AccentChoice.current == .amber ? (NSColor(named: "ProgressEnd") ?? .systemOrange) : .controlAccentColor).setFill()
         NSBezierPath(roundedRect: filled, xRadius: inner.height / 2, yRadius: inner.height / 2).fill()
     }
 }

@@ -167,7 +167,7 @@ struct AllServersContent: View {
             .width(min: 80, ideal: 110)
 
             TableColumn("Down Speed", value: \.torrent.downloadSpeed) { (r: ServerTorrent) in
-                Text(Fmt.speed(r.torrent.downloadSpeed)).numeric(weight: .semibold).tint(unlessSelected: Color("StatusDownloading"))
+                Text(Fmt.speed(r.torrent.downloadSpeed)).numeric(weight: .semibold).tint(unlessSelected: Color.download)
             }
             .width(min: 56, ideal: 72)
             .alignment(.trailing)
@@ -271,7 +271,7 @@ struct AllServersContent: View {
         let down = sessions.reduce(Int64(0)) { $0 + $1.store.serverState.downloadSpeed }
         let up = sessions.reduce(Int64(0)) { $0 + $1.store.serverState.uploadSpeed }
         return HStack(spacing: 16) {
-            Label(Fmt.speed(down, showZero: true), systemImage: "arrow.down").foregroundStyle(Color("StatusDownloading"))
+            Label(Fmt.speed(down, showZero: true), systemImage: "arrow.down").foregroundStyle(Color.download)
             Label(Fmt.speed(up, showZero: true), systemImage: "arrow.up").foregroundStyle(Color("StatusSeeding"))
             Spacer()
             Text("\(shown) torrents")

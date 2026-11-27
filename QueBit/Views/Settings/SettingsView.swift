@@ -21,6 +21,8 @@ struct SettingsView: View {
 private struct GeneralSettings: View {
     @AppStorage(SettingsKey.theme) private var theme: AppTheme = .system
     @AppStorage(SettingsKey.iconStyle) private var iconStyle: IconStyle = .outline
+    @AppStorage(SettingsKey.accent) private var accent: AccentChoice = .amber
+    @State private var accentChanged = false
     @AppStorage(SettingsKey.detailsPlacement) private var detailsPlacement: DetailsPlacement = .trailing
     @AppStorage(SettingsKey.menuBarMode) private var menuBarMode: MenuBarMode = .iconAndSpeed
     @AppStorage(SettingsKey.showAddOptions) private var showAddOptions = true
@@ -41,6 +43,26 @@ private struct GeneralSettings: View {
                     ForEach(DetailsPlacement.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+
+                LabeledContent("Accent color") {
+                    VStack(alignment: .trailing, spacing: 6) {
+                        HStack(spacing: 8) {
+                            ForEach(AccentChoice.allCases) { choice in
+                                AccentSwatch(choice: choice, selected: accent == choice) {
+                                    accent = choice
+                                    AccentChoice.applyAtLaunch()   // AppKit reads it on the next launch
+                                    accentChanged = true
+                                }
+                            }
+                        }
+                        if accentChanged {
+                            HStack(spacing: 8) {
+                                Text("Applies after restart.").font(.caption).foregroundStyle(.secondary)
+                                Button("Restart Now") { AppRelauncher.relaunch() }.controlSize(.small)
+                            }
+                        }
+                    }
+                }
 
                 LabeledContent("Icons") {
                     HStack(spacing: 12) {
@@ -109,7 +131,7 @@ private struct IconStyleCard: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(.background, in: .rect(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.3),
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.secondary.opacity(0.3)),
                                                                       lineWidth: selected ? 2 : 1))
         }
         .buttonStyle(.plain)
@@ -137,3 +159,47 @@ private struct NotificationSettings: View {
     }
 }
 
+
+/// A color dot like the accent picker in System Settings.
+private struct AccentSwatch: View {
+    let choice: AccentChoice
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                if choice == .system {
+                    // Like the "Multicolor" dot in System Settings, with the current system color in the middle.
+                    Circle().fill(AngularGradient(colors: [.red, .orange, .yellow, .green, .blue, .purple, .pink, .red], center: .center))
+                    Circle().fill(choice.swatch).padding(4)
+                } else {
+                    Circle().fill(choice.swatch)
+                }
+                Circle().strokeBorder(.black.opacity(0.15), lineWidth: 1)
+                if selected {
+                    Circle().fill(.white).frame(width: 6, height: 6)
+                }
+            }
+            .frame(width: 18, height: 18)
+            .padding(2)
+            .overlay(Circle().strokeBorder(selected ? choice.swatch.opacity(0.5) : .clear, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .help(Text(choice.title))
+        .accessibilityLabel(Text(choice.title))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+enum AppRelauncher {
+    /// Starts a fresh copy once this one has quit, then quits.
+    static func relaunch() {
+        let path = Bundle.main.bundlePath
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/sh")
+        task.arguments = ["-c", "while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"\(path)\""]
+        try? task.run()
+        NSApp.terminate(nil)
+    }
+}

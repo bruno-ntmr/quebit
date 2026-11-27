@@ -92,7 +92,7 @@ enum AppSymbol {
     var tint: Color {
         switch self {
         case .all, .server, .serverSettings: Color("IconAll")
-        case .downloading, .addFile, .addLink, .location: Color("StatusDownloading")
+        case .downloading, .addFile, .addLink, .location: Color.download
         case .seeding, .start, .forceStart: Color("StatusSeeding")
         case .completed: Color("IconCompleted")
         case .stopped, .stop: Color("StatusStopped")

@@ -103,7 +103,7 @@ struct SpeedLimitMenu: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: direction == .download ? "arrow.down" : "arrow.up")
-                    .foregroundStyle(direction == .download ? Color("StatusDownloading") : Color("StatusSeeding"))
+                    .foregroundStyle(direction == .download ? Color.download : Color("StatusSeeding"))
                 Text(Fmt.speed(speed, showZero: true))
                 if limit > 0 {
                     Text(verbatim: "(\(SpeedPresets.title(limit)))").foregroundStyle(.tertiary)

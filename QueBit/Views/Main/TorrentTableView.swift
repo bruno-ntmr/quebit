@@ -124,7 +124,7 @@ struct TorrentTableView: View {
             .customizationID("status")
 
             TableColumn("Down Speed", value: \.downloadSpeed) { (t: Torrent) in
-                Text(Fmt.speed(t.downloadSpeed)).numeric(weight: .semibold).tint(unlessSelected: Color("StatusDownloading"))
+                Text(Fmt.speed(t.downloadSpeed)).numeric(weight: .semibold).tint(unlessSelected: Color.download)
             }
             .width(min: 56, ideal: 72)
             .alignment(.trailing)
@@ -286,7 +286,7 @@ struct StatusCell: View {
             StatusChip(title: torrent.state.title, color: torrent.state.kind.color)
         } else {
             Text(torrent.state.title)
-                .tint(unlessSelected: torrent.state.kind == .downloading ? Color("StatusDownloading") : .secondary)
+                .tint(unlessSelected: torrent.state.kind == .downloading ? Color.download : .secondary)
                 .lineLimit(1)
         }
     }

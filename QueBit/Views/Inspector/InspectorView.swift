@@ -250,7 +250,7 @@ struct SummaryTiles: View {
             tile("Size", Fmt.bytes(torrent.size))
             if downloading {
                 tile("Remaining", Fmt.eta(torrent.eta))
-                tile("Download speed", Fmt.speed(torrent.downloadSpeed, showZero: true), Color("StatusDownloading"))
+                tile("Download speed", Fmt.speed(torrent.downloadSpeed, showZero: true), Color.download)
             } else {
                 tile("Uploaded", Fmt.bytes(torrent.uploaded))
                 tile("Upload speed", Fmt.speed(torrent.uploadSpeed, showZero: true), Color("StatusSeeding"))
@@ -349,7 +349,7 @@ struct PieceBar: View {
             context.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(.secondary.opacity(0.2)))
             guard !pieces.isEmpty else {
                 let done = CGRect(x: 0, y: 0, width: size.width * progress, height: size.height)
-                context.fill(Path(roundedRect: done, cornerRadius: 3), with: .color(Color("StatusDownloading")))
+                context.fill(Path(roundedRect: done, cornerRadius: 3), with: .color(Color.download))
                 return
             }
             let columns = max(1, Int(size.width))
@@ -361,8 +361,8 @@ struct PieceBar: View {
                 let have = slice.filter { $0 == .downloaded }.count
                 let partial = slice.contains(.downloading)
                 guard have > 0 || partial else { continue }
-                let color = have > 0 ? Color("StatusDownloading").opacity(0.35 + 0.65 * Double(have) / Double(slice.count))
-                                     : Color("PiecePartial")
+                let color = have > 0 ? Color.download.opacity(0.35 + 0.65 * Double(have) / Double(slice.count))
+                                     : Color.download.opacity(0.22)
                 context.fill(Path(CGRect(x: CGFloat(x), y: 0, width: 1, height: size.height)), with: .color(color))
             }
         }

@@ -164,7 +164,7 @@ struct ServerCard: View {
             }
 
             HStack(alignment: .top, spacing: 14) {
-                speed(title: "↓ download", value: s.downloadSpeed, color: Color("StatusDownloading"))
+                speed(title: "↓ download", value: s.downloadSpeed, color: Color.download)
                 speed(title: "↑ upload", value: s.uploadSpeed, color: Color("StatusSeeding"))
             }
 
@@ -255,7 +255,7 @@ struct SpeedBars: View {
                 if s.download > 0 {
                     let h = max(2, CGFloat(s.download) / peak * half)
                     context.fill(Path(roundedRect: CGRect(x: x, y: mid + 1, width: width, height: h), cornerRadius: radius),
-                                 with: .color(Color("StatusDownloading")))
+                                 with: .color(Color.download))
                 }
             }
         }

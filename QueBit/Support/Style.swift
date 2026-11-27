@@ -131,7 +131,7 @@ struct ActiveProgressBar: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(.quaternary)
                     Capsule()
-                        .fill(LinearGradient(colors: [Color("StatusDownloading"), Color("ProgressEnd")],
+                        .fill(LinearGradient(colors: [Color.systemAccent.opacity(0.85), Color.systemAccent],
                                              startPoint: .leading, endPoint: .trailing))
                         .overlay(Stripes(phase: phase).clipShape(.capsule))
                         .frame(width: max(filled, geo.size.height))

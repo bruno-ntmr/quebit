@@ -57,7 +57,7 @@ enum Fmt {
 extension TorrentState.Kind {
     var color: Color {
         switch self {
-        case .downloading: Color("StatusDownloading")
+        case .downloading: Color.download
         case .seeding: Color("StatusSeeding")
         case .stalled: Color("StatusStalled")
         case .stopped: Color("StatusStopped")

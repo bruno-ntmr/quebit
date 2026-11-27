@@ -189,6 +189,16 @@
         }
       }
     },
+    "Accent color": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цвет акцента"
+          }
+        }
+      }
+    },
     "Access denied by the server.": {
       "localizations": {
         "ru": {
@@ -499,6 +509,16 @@
         }
       }
     },
+    "Amber": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Янтарный"
+          }
+        }
+      }
+    },
     "Anonymous mode": {
       "localizations": {
         "ru": {
@@ -535,6 +555,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Добавлять расширение .part к незавершённым файлам"
+          }
+        }
+      }
+    },
+    "Applies after restart.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Применится после перезапуска."
           }
         }
       }
@@ -601,6 +631,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Внизу"
+          }
+        }
+      }
+    },
+    "Blue": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синий"
           }
         }
       }
@@ -1862,6 +1902,26 @@
         }
       }
     },
+    "Graphite": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Графит"
+          }
+        }
+      }
+    },
+    "Green": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зелёный"
+          }
+        }
+      }
+    },
     "Hash": {
       "localizations": {
         "ru": {
@@ -2665,6 +2725,16 @@
         }
       }
     },
+    "Orange": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оранжевый"
+          }
+        }
+      }
+    },
     "Original": {
       "localizations": {
         "ru": {
@@ -2756,6 +2826,16 @@
         }
       }
     },
+    "Pink": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розовый"
+          }
+        }
+      }
+    },
     "Port for incoming connections": {
       "localizations": {
         "ru": {
@@ -2792,6 +2872,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Прогресс"
+          }
+        }
+      }
+    },
+    "Purple": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фиолетовый"
           }
         }
       }
@@ -2892,6 +2982,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Переподключиться"
+          }
+        }
+      }
+    },
+    "Red": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Красный"
           }
         }
       }
@@ -3012,6 +3112,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Требовать шифрование"
+          }
+        }
+      }
+    },
+    "Restart Now": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перезапустить"
           }
         }
       }
@@ -3524,6 +3634,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Предлагать magnet-ссылки из буфера обмена"
+          }
+        }
+      }
+    },
+    "System": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Системный"
           }
         }
       }
@@ -4181,6 +4301,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Работает"
+          }
+        }
+      }
+    },
+    "Yellow": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жёлтый"
           }
         }
       }

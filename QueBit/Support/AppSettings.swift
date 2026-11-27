@@ -12,6 +12,7 @@ enum SettingsKey {
     static let dockProgress = "dock.progress"
     static let inspectorTab = "inspector.tab"
     static let allServers = "window.allServers"
+    static let accent = "appearance.accent"
     static let showAddOptions = "add.showOptions"
     static let suggestClipboardMagnets = "add.clipboardMagnets"
     static let magnetChooseFiles = "add.magnetChooseFiles"
@@ -105,5 +106,104 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         } else {
             defaults.set([rawValue], forKey: "AppleLanguages")
         }
+    }
+}
+
+/// Color of buttons, checkboxes, selection and progress. Amber is QueBit's own; the others are the
+/// macOS accent palette, applied through the system mechanism (a per-app `AppleAccentColor`), so table
+/// selection, focus rings and every control follow it, not just SwiftUI views.
+enum AccentChoice: String, CaseIterable, Identifiable {
+    case system, amber, blue, purple, pink, red, orange, yellow, green, graphite
+    var id: String { rawValue }
+
+    /// Value of `AppleAccentColor`; nil = no per-app value.
+    var systemValue: Int? {
+        switch self {
+        // macOS "Multicolor" means "the app decides", which would give our amber: use the system blue instead.
+        case .system: Self.globalAccent == nil ? 4 : nil
+        case .amber: nil
+        case .red: 0
+        case .orange: 1
+        case .yellow: 2
+        case .green: 3
+        case .blue: 4
+        case .purple: 5
+        case .pink: 6
+        case .graphite: -1
+        }
+    }
+
+    /// Swatch color for the picker.
+    var swatch: Color {
+        switch self {
+        case .system: Self.globalAccent.map(Self.color(for:)) ?? .blue
+        case .amber: Color("AccentColor")
+        case .blue: .blue
+        case .purple: .purple
+        case .pink: .pink
+        case .red: .red
+        case .orange: .orange
+        case .yellow: .yellow
+        case .green: .green
+        case .graphite: .gray
+        }
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .system: "System"
+        case .amber: "Amber"
+        case .blue: "Blue"
+        case .purple: "Purple"
+        case .pink: "Pink"
+        case .red: "Red"
+        case .orange: "Orange"
+        case .yellow: "Yellow"
+        case .green: "Green"
+        case .graphite: "Graphite"
+        }
+    }
+
+    /// The accent chosen in System Settings › Appearance (nil = Multicolor).
+    static var globalAccent: Int? {
+        UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleAccentColor"] as? Int
+    }
+
+    private static func color(for value: Int) -> Color {
+        switch value {
+        case -1: .gray
+        case 0: .red
+        case 1: .orange
+        case 2: .yellow
+        case 3: .green
+        case 5: .purple
+        case 6: .pink
+        default: .blue
+        }
+    }
+
+    static var current: AccentChoice {
+        AccentChoice(rawValue: UserDefaults.standard.string(forKey: SettingsKey.accent) ?? "") ?? .amber
+    }
+
+    /// Writes the per-app accent. AppKit reads it when the app starts, so a change shows after a restart.
+    static func applyAtLaunch() {
+        if let value = current.systemValue {
+            UserDefaults.standard.set(value, forKey: "AppleAccentColor")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "AppleAccentColor")
+        }
+    }
+}
+
+extension Color {
+    /// The accent AppKit actually uses (selection, focus, controls).
+    static var systemAccent: Color { Color(nsColor: .controlAccentColor) }
+}
+
+extension Color {
+    /// Downloading state, progress and download speeds: QueBit's amber, or the chosen accent.
+    static var download: Color {
+        AccentChoice.current == .amber ? Color("StatusDownloading") : .systemAccent
     }
 }

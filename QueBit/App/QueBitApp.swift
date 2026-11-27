@@ -39,6 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var model: AppModel?
     private var pending: [URL] = []
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        AccentChoice.applyAtLaunch()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         Theme.apply()
     }
