@@ -235,7 +235,7 @@ private struct AboutPane: View {
             .buttonStyle(.bordered)
             .padding(.top, 4)
             Spacer()
-            Text(verbatim: "\(AppInfo.fullDescription) · © 2026 QueBit contributors · MIT License")
+            Text(verbatim: "\(AppInfo.fullDescription) · © 2026 bruno-ntmr · MIT License")
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
