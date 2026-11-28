@@ -99,9 +99,9 @@ final class AppModel {
     }
 
     func addServer(_ config: ServerConfig, password: String) throws {
-        try keychain.setPassword(password, for: config.id)
+        if !Demo.isOn { try keychain.setPassword(password, for: config.id) }
         servers.append(config)
-        try configStore.save(servers)
+        try persist()
         makeSession(config).connect()
         if selectedServerID == nil { selectedServerID = config.id }
     }
@@ -110,9 +110,9 @@ final class AppModel {
         guard let index = servers.firstIndex(where: { $0.id == config.id }) else { return }
         let old = servers[index]
         let passwordChanged = self.password(for: config.id) != password
-        if passwordChanged { try keychain.setPassword(password, for: config.id) }
+        if passwordChanged, !Demo.isOn { try keychain.setPassword(password, for: config.id) }
         servers[index] = config
-        try configStore.save(servers)
+        try persist()
         // Settings apply as you type: reconnect only when something that affects the connection changed.
         let connectionChanged = passwordChanged || old.url != config.url || old.username != config.username
             || old.kind != config.kind
@@ -124,6 +124,12 @@ final class AppModel {
         }
     }
 
+    /// Saves the server list — never in demo mode, whose made-up servers would replace the user's.
+    private func persist() throws {
+        guard !Demo.isOn else { return }
+        try configStore.save(servers)
+    }
+
     /// Called when the app quits: writes every list synchronously.
     func saveCaches() {
         guard !Demo.isOn else { return }
@@ -133,12 +139,12 @@ final class AppModel {
     }
 
     func removeServer(_ id: UUID) throws {
-        ListCache.remove(id)
+        if !Demo.isOn { ListCache.remove(id) }
         sessions[id]?.disconnect()
         sessions[id] = nil
         servers.removeAll { $0.id == id }
-        keychain.deletePassword(for: id)
-        try configStore.save(servers)
+        if !Demo.isOn { keychain.deletePassword(for: id) }
+        try persist()
         if selectedServerID == id { selectedServerID = servers.first?.id }
     }
 
