@@ -123,8 +123,11 @@ jobs:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
           V="${{ steps.v.outputs.version }}"
-          curl -sL -o "$RUNNER_TEMP/sparkle.tar.xz" "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
-          mkdir -p "$RUNNER_TEMP/sparkle" && tar xf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle"
+          curl -fsSL -o "$RUNNER_TEMP/sparkle.tar.xz" "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz" \
+            || { echo "::error::Sparkle $SPARKLE_VERSION download failed"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/sparkle" && tar xf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle" \
+            || { echo "::error::Sparkle archive did not unpack"; exit 1; }
+          ls "$RUNNER_TEMP/sparkle/bin" || echo "::error::no bin folder in the Sparkle archive"
           SPARKLE_BIN="$RUNNER_TEMP/sparkle/bin" scripts/make-appcast.sh "dist/QueBit-$V.zip" "$V" "${{ steps.v.outputs.build }}" \
             "https://github.com/${{ github.repository }}/releases/download/v$V/QueBit-$V.zip" \
             "https://github.com/${{ github.repository }}/releases/tag/v$V"
