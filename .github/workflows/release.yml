@@ -14,7 +14,7 @@ name: Release
 #
 # Auto-updates (Sparkle) need one more secret; without it the release has no appcast.xml and
 # installed copies are not offered the update:
-#   SPARKLE_PRIVATE_KEY   EdDSA private key: Sparkle's `generate_keys --account quebit -x key.txt`
+#   SPARKLE_PRIVATE_KEY   EdDSA private key: Sparkle's `generate_keys --account quebit-updates -x key.txt`
 
 on:
   push:

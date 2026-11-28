@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Signs a release zip for Sparkle and writes appcast.xml next to it.
 #   SPARKLE_BIN=path/to/Sparkle/bin scripts/make-appcast.sh <zip> <version> <build> <download-url> [notes-url]
-# The EdDSA private key is read from $SPARKLE_PRIVATE_KEY, or from the login keychain when unset.
+# The EdDSA private key is read from $SPARKLE_PRIVATE_KEY, or from the login keychain (account "quebit-updates") when unset.
 set -euo pipefail
 ZIP="$1"; VERSION="$2"; BUILD="$3"; URL="$4"; NOTES="${5:-}"
 SIGN="${SPARKLE_BIN:?set SPARKLE_BIN to Sparkle's bin folder}/sign_update"
@@ -21,7 +21,7 @@ if [ -n "${SPARKLE_PRIVATE_KEY:-}" ]; then
   [ "$BYTES" = "32" ] || [ "$BYTES" = "64" ] || fail "SPARKLE_PRIVATE_KEY decodes to $BYTES bytes (${#KEY} characters), expected 32"
   ATTRS=$(printf '%s\n' "$KEY" | "$SIGN" --ed-key-file - "$ZIP" 2>&1) || fail "sign_update failed: $ATTRS"
 else
-  ATTRS=$("$SIGN" --account quebit "$ZIP" 2>&1) || fail "sign_update failed: $ATTRS"
+  ATTRS=$("$SIGN" --account quebit-updates "$ZIP" 2>&1) || fail "sign_update failed: $ATTRS"
 fi
 [[ "$ATTRS" == *edSignature* ]] || fail "sign_update gave no signature: $ATTRS"
 

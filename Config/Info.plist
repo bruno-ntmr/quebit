@@ -5,7 +5,7 @@
 	<key>SUFeedURL</key>
 	<string>$(QB_FEED_URL)</string>
 	<key>SUPublicEDKey</key>
-	<string>WnIdA/Z9YFb9Li57oWU7kgWEMbYVe3vI17STYphd6Tg=</string>
+	<string>HiZTGVtGbCq4czEs6zJwsfaPmrXYNHWidfCQs9j17Ec=</string>
 	<key>SUEnableInstallerLauncherService</key>
 	<true/>
 	<key>SUEnableAutomaticChecks</key>
