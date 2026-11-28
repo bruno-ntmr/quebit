@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import QueBitCore
 
 struct SettingsView: View {
-    private enum Pane: Hashable { case general, servers, notifications }
+    private enum Pane: Hashable { case general, servers, notifications, about }
     @State private var tab: Pane = .servers
     @Environment(AppModel.self) private var model
 
@@ -12,6 +12,7 @@ struct SettingsView: View {
             Tab("General", systemImage: "gearshape", value: .general) { GeneralSettings() }
             Tab("Servers", systemImage: "server.rack", value: .servers) { ServersSettings() }
             Tab("Notifications", systemImage: "bell", value: .notifications) { NotificationSettings() }
+            Tab("About", systemImage: "info.circle", value: .about) { AboutPane() }
         }
         .frame(width: 720, height: 480)
         .onAppear { tab = model.servers.isEmpty ? .servers : tab }
@@ -201,5 +202,44 @@ enum AppRelauncher {
         task.arguments = ["-c", "while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"\(path)\""]
         try? task.run()
         NSApp.terminate(nil)
+    }
+}
+
+private struct AboutPane: View {
+    @State private var copied = false
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Spacer()
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 112, height: 112)
+            Text(verbatim: "QueBit").font(.largeTitle.weight(.bold))
+            Text("Version \(AppInfo.versionLabel)")
+                .numeric(.title3)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+            Text("A native macOS remote for qBittorrent and Transmission.")
+                .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                Link(destination: AppInfo.repository) { Label("GitHub", systemImage: "chevron.left.forwardslash.chevron.right") }
+                Link(destination: AppInfo.releases) { Label("Releases", systemImage: "shippingbox") }
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(AppInfo.fullDescription, forType: .string)
+                    copied = true
+                } label: {
+                    Label(copied ? "Copied" : "Copy Version Info", systemImage: copied ? "checkmark" : "doc.on.doc")
+                }
+            }
+            .buttonStyle(.bordered)
+            .padding(.top, 4)
+            Spacer()
+            Text(verbatim: "\(AppInfo.fullDescription) · © 2026 QueBit contributors · MIT License")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

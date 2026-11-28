@@ -199,6 +199,36 @@
         }
       }
     },
+    "A native macOS remote for qBittorrent and Transmission.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нативный пульт для qBittorrent и Transmission на macOS."
+          }
+        }
+      }
+    },
+    "About": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "О программе"
+          }
+        }
+      }
+    },
+    "About QueBit": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "О QueBit"
+          }
+        }
+      }
+    },
     "Accent color": {
       "localizations": {
         "ru": {
@@ -1070,6 +1100,16 @@
         }
       }
     },
+    "Copied": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировано"
+          }
+        }
+      }
+    },
     "Copy": {
       "localizations": {
         "ru": {
@@ -1096,6 +1136,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Копировать имя"
+          }
+        }
+      }
+    },
+    "Copy Version Info": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать версию"
           }
         }
       }
@@ -1888,6 +1938,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Общее"
+          }
+        }
+      }
+    },
+    "GitHub": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub"
           }
         }
       }
@@ -3032,6 +3092,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Обновить"
+          }
+        }
+      }
+    },
+    "Releases": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Релизы"
           }
         }
       }
@@ -4215,6 +4285,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Логин"
+          }
+        }
+      }
+    },
+    "Version %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версия %@"
           }
         }
       }

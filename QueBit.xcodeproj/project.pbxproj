@@ -212,13 +212,14 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = QueBit;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "QueBit connects to qBittorrent servers on your local network.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 QueBit contributors. MIT License.";
+				QB_GIT_COMMIT = dev;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "QueBit connects to qBittorrent and Transmission servers on your local network.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.quebit.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -249,13 +250,14 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = QueBit;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "QueBit connects to qBittorrent servers on your local network.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 QueBit contributors. MIT License.";
+				QB_GIT_COMMIT = dev;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "QueBit connects to qBittorrent and Transmission servers on your local network.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.quebit.mac;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;

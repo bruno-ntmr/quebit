@@ -90,6 +90,14 @@ struct AppCommands: Commands {
     @AppStorage(SettingsKey.detailsPlacement) private var detailsPlacement: DetailsPlacement = .trailing
 
     var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About QueBit") {
+                NSApp.orderFrontStandardAboutPanel(options: [
+                    .applicationVersion: AppInfo.version,
+                    .version: "\(AppInfo.build) · \(AppInfo.commit)",
+                ])
+            }
+        }
         CommandGroup(replacing: .newItem) {
             Button("Add Torrent File…") {
                 openWindow(id: "main")

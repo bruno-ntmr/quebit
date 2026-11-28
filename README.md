@@ -1,0 +1,139 @@
+<div align="center">
+
+<img src=".github/assets/icon-256.png" width="128" height="128" alt="QueBit icon">
+
+# QueBit
+
+**A native macOS remote for qBittorrent and Transmission.**
+
+[![Release](https://img.shields.io/github/v/release/bruno-ntmr/quebit?label=release&color=F5A524)](https://github.com/bruno-ntmr/quebit/releases/latest)
+[![CI](https://github.com/bruno-ntmr/quebit/actions/workflows/ci.yml/badge.svg)](https://github.com/bruno-ntmr/quebit/actions/workflows/ci.yml)
+![macOS 26](https://img.shields.io/badge/macOS-26-black?logo=apple)
+![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+[**Download**](https://github.com/bruno-ntmr/quebit/releases/latest) · [Features](#features) · [Install](#install) · [Build](#build-from-source) · [Русский](#русский)
+
+</div>
+
+---
+
+QueBit manages the torrent clients running on your NAS, home server or seedbox from a Mac app that
+looks and feels like one: SwiftUI, a real menu bar item, notifications, Quick Look, Finder integration
+and keyboard shortcuts — no web UI in a browser tab.
+
+## Features
+
+**Servers**
+- qBittorrent (WebAPI v2, 4.x and 5.x) and Transmission (RPC) side by side, with automatic detection
+- Several servers with quick switching, plus an **All Servers** view that merges every list
+- Instant start: the last known list is shown while the server connects
+- Server settings (speed limits, queue, connection, BitTorrent) edited from the app
+
+**Torrents**
+- Live list with sorting, filters by status, category, tag and tracker, and search
+- Start, stop, force start, recheck, reannounce, queue order, location, rename, categories and tags
+- Details on the side or at the bottom: general info, piece map, files with priorities, trackers, peers
+- Add magnet links and `.torrent` files — choose files before the download starts, even for magnets
+  (after metadata arrives); register as the handler for both
+
+**Mac integration**
+- Map the server's download folder to a local or network folder (mounted automatically), then
+  **Open**, **Open With**, **Show in Finder**, **Quick Look** (Space) and drag finished downloads out
+- Menu bar item with live speeds, notifications with actions, Dock badge and progress
+- Light and dark themes, an accent color of your choice, outline or colorful icons
+- English and Russian
+
+## Install
+
+1. Download `QueBit-x.y.z.dmg` from the [latest release](https://github.com/bruno-ntmr/quebit/releases/latest).
+2. Drag **QueBit** to **Applications**.
+3. Releases that are not notarized yet need one confirmation on first launch: right-click QueBit in
+   Applications › **Open**, or run `xattr -dr com.apple.quarantine /Applications/QueBit.app`.
+
+Requires **macOS 26**. QueBit asks for Local Network access to reach servers on your network.
+
+### Server setup
+
+| Client | What to enable |
+| --- | --- |
+| qBittorrent | *Tools › Options › Web UI*: enable the Web UI, set a username and password |
+| Transmission | `rpc-enabled: true`; set `rpc-whitelist` or turn on authentication |
+
+Then add the server in **QueBit › Settings › Servers**. To open downloaded files on this Mac, pick the
+matching folder under **File Access** (for example the SMB share of the server's download folder).
+
+## Keyboard shortcuts
+
+| Action | Keys | Action | Keys |
+| --- | --- | --- | --- |
+| Add torrent file | ⌘O | Add link | ⇧⌘O |
+| Start / Stop | ⌘↩ / ⌘. | Delete | ⌘⌫ |
+| Open | ⌘↓ | Quick Look | Space, ⌘Y |
+| Show in Finder | ⇧⌘R | Force recheck | ⌥⌘R |
+| Details | ⌥⌘I | Details tabs | ⌘1 – ⌘4 |
+| All servers | ⌘0 | Alternative speed limits | ⌥⌘L |
+
+## Build from source
+
+Requires Xcode 26.
+
+```bash
+git clone git@github.com:bruno-ntmr/quebit.git
+cd quebit
+open QueBit.xcodeproj          # or:
+xcodebuild -project QueBit.xcodeproj -scheme QueBit -configuration Debug build
+```
+
+The protocol layer lives in the `QueBitCore` Swift package and is tested on its own:
+
+```bash
+cd QueBitCore && swift test --skip Live
+```
+
+Live tests run against real servers when `QBIT_URL`, `QBIT_USER`, `QBIT_PASS` or `TR_URL` are set.
+
+### Releases
+
+Every `v*` tag builds the app on GitHub Actions and publishes a release with a `.dmg`, a `.zip` and
+checksums. The version comes from the tag, the build number from the commit count.
+
+```bash
+scripts/bump-version.sh 0.2.0
+git push origin main v0.2.0
+```
+
+Add the `DEVELOPER_ID_*`, `APPLE_TEAM_ID` and `NOTARY_*` secrets (see
+[`release.yml`](.github/workflows/release.yml)) to get Developer ID signed, notarized builds.
+
+## Project layout
+
+```
+QueBit/            SwiftUI app: windows, sidebar, inspector, sheets, settings, menu bar
+QueBitCore/        Swift package: qBittorrent and Transmission clients, sync, models, bencode
+Config/            Info.plist and entitlements (sandboxed, network client)
+scripts/           colors, app icon, Russian strings, release helpers
+```
+
+---
+
+## Русский
+
+**QueBit** — нативное приложение для macOS, чтобы управлять qBittorrent и Transmission на домашнем
+сервере, NAS или сидбоксе.
+
+- Несколько серверов и режим «Все серверы» с общим списком
+- Фильтры по статусу, категориям, тегам и трекерам; детали сбоку или снизу
+- Выбор файлов перед загрузкой — и для .torrent, и для magnet-ссылок
+- Открыть, «Открыть с помощью», «Показать в Finder», быстрый просмотр и перетаскивание готовых
+  загрузок — через сопоставление папки сервера с локальной или сетевой папкой
+- Значок в строке меню, уведомления с действиями, прогресс на иконке в Dock
+- Светлая и тёмная темы, свой цвет акцента, русский и английский интерфейс
+
+**Установка:** скачайте `.dmg` из [последнего релиза](https://github.com/bruno-ntmr/quebit/releases/latest)
+и перетащите QueBit в «Программы». Если релиз не нотаризован, при первом запуске нажмите на
+приложении правой кнопкой › «Открыть». Нужна macOS 26.
+
+## License
+
+[MIT](LICENSE)

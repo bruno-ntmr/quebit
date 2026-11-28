@@ -1,0 +1,125 @@
+name: Release
+
+# Push a tag like v0.2.0 to build QueBit and publish a GitHub release with a .dmg and a .zip.
+#   git tag v0.2.0 && git push origin v0.2.0
+#
+# Signing is optional. Without the secrets below the app is ad-hoc signed: it runs, but on first
+# launch macOS asks to confirm it (right-click › Open). With them it is signed with Developer ID
+# and notarized:
+#   DEVELOPER_ID_P12      base64 of the exported "Developer ID Application" certificate (.p12)
+#   DEVELOPER_ID_P12_PASSWORD
+#   APPLE_TEAM_ID         e.g. ABCDE12345
+#   NOTARY_APPLE_ID       Apple ID email used for notarization
+#   NOTARY_PASSWORD       app-specific password for that Apple ID
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    env:
+      HAS_SIGNING: ${{ secrets.DEVELOPER_ID_P12 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # commit count is the build number
+
+      - name: Version
+        id: v
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          echo "QueBit $VERSION ($(git rev-list --count HEAD), $(git rev-parse --short HEAD))"
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app && xcodebuild -version
+
+      - name: Tests
+        working-directory: QueBitCore
+        run: swift test --skip Live
+
+      - name: Import signing certificate
+        if: env.HAS_SIGNING == 'true'
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          security create-keychain -p "" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "" "$KEYCHAIN"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k "" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+
+      - name: Build
+        run: |
+          if [ "$HAS_SIGNING" = "true" ]; then
+            SIGN=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application" DEVELOPMENT_TEAM="${{ secrets.APPLE_TEAM_ID }}" OTHER_CODE_SIGN_FLAGS="--timestamp")
+          else
+            SIGN=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" DEVELOPMENT_TEAM="")
+          fi
+          xcodebuild -project QueBit.xcodeproj -scheme QueBit -configuration Release \
+            -derivedDataPath build/DerivedData \
+            MARKETING_VERSION="${{ steps.v.outputs.version }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.v.outputs.build }}" \
+            QB_GIT_COMMIT="${{ steps.v.outputs.commit }}" \
+            "${SIGN[@]}" build
+          mkdir -p dist
+          cp -R build/DerivedData/Build/Products/Release/QueBit.app dist/
+          codesign --verify --deep --strict --verbose=2 dist/QueBit.app
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" dist/QueBit.app/Contents/Info.plist
+
+      - name: Notarize app
+        if: env.HAS_SIGNING == 'true'
+        env:
+          APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          ditto -c -k --keepParent dist/QueBit.app "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$TEAM_ID" --wait
+          xcrun stapler staple dist/QueBit.app
+
+      - name: Package
+        id: pkg
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          ZIP="dist/QueBit-$V.zip"
+          DMG="dist/QueBit-$V.dmg"
+          ditto -c -k --keepParent dist/QueBit.app "$ZIP"
+          STAGE="$RUNNER_TEMP/dmg"
+          mkdir -p "$STAGE" && cp -R dist/QueBit.app "$STAGE/" && ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname "QueBit $V" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+          if [ "$HAS_SIGNING" = "true" ]; then
+            codesign --sign "Developer ID Application" --timestamp "$DMG"
+            xcrun notarytool submit "$DMG" --apple-id "${{ secrets.NOTARY_APPLE_ID }}" --password "${{ secrets.NOTARY_PASSWORD }}" --team-id "${{ secrets.APPLE_TEAM_ID }}" --wait
+            xcrun stapler staple "$DMG"
+          fi
+          (cd dist && shasum -a 256 "QueBit-$V.zip" "QueBit-$V.dmg" > "QueBit-$V.sha256")
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "dmg=$DMG" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          TAG="v$V"
+          if [ "$HAS_SIGNING" = "true" ]; then
+            NOTE="Signed with Developer ID and notarized."
+          else
+            NOTE="This build is not notarized. On first launch, right-click QueBit in Applications and choose **Open**, or run \`xattr -dr com.apple.quarantine /Applications/QueBit.app\`."
+          fi
+          printf '**QueBit %s** (build %s, %s) · requires macOS 26\n\n%s\n' "$V" "${{ steps.v.outputs.build }}" "${{ steps.v.outputs.commit }}" "$NOTE" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --title "QueBit $V" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --verify-tag \
+            "${{ steps.pkg.outputs.dmg }}" "${{ steps.pkg.outputs.zip }}" "dist/QueBit-$V.sha256"

@@ -11,8 +11,8 @@
     "NSLocalNetworkUsageDescription" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "new", "value" : "QueBit connects to qBittorrent servers on your local network." } },
-        "ru" : { "stringUnit" : { "state" : "translated", "value" : "QueBit подключается к серверам qBittorrent в вашей локальной сети." } }
+        "en" : { "stringUnit" : { "state" : "new", "value" : "QueBit connects to qBittorrent and Transmission servers on your local network." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "QueBit подключается к серверам qBittorrent и Transmission в вашей локальной сети." } }
       }
     }
   },

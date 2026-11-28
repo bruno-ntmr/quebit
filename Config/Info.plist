@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>QBGitCommit</key>
+	<string>$(QB_GIT_COMMIT)</string>
+	<key>QBRepositoryURL</key>
+	<string>https://github.com/bruno-ntmr/quebit</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
