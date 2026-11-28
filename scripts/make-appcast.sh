@@ -13,8 +13,12 @@ fail() { echo "::error::$1"; echo "$1" >&2; exit 1; }
 
 if [ -n "${SPARKLE_PRIVATE_KEY:-}" ]; then
   KEY=$(printf '%s' "$SPARKLE_PRIVATE_KEY" | tr -d ' \r\n\t')
-  BYTES=$(printf '%s' "$KEY" | base64 --decode 2>/dev/null | wc -c | tr -d ' ')
-  [ "$BYTES" = "32" ] || [ "$BYTES" = "64" ] || fail "SPARKLE_PRIVATE_KEY is not an exported Sparkle key (base64 of $BYTES bytes, ${#KEY} characters)"
+  # Describe the value without revealing it: length, and whether it is plain base64.
+  if [[ ! "$KEY" =~ ^[A-Za-z0-9+/]+=*$ ]]; then
+    fail "SPARKLE_PRIVATE_KEY is not base64 (${#KEY} characters; paste only the contents of the file from generate_keys -x)"
+  fi
+  BYTES=$( { printf '%s' "$KEY" | base64 --decode 2>/dev/null || true; } | wc -c | tr -d ' ')
+  [ "$BYTES" = "32" ] || [ "$BYTES" = "64" ] || fail "SPARKLE_PRIVATE_KEY decodes to $BYTES bytes (${#KEY} characters), expected 32"
   ATTRS=$(printf '%s\n' "$KEY" | "$SIGN" --ed-key-file - "$ZIP" 2>&1) || fail "sign_update failed: $ATTRS"
 else
   ATTRS=$("$SIGN" --account quebit "$ZIP" 2>&1) || fail "sign_update failed: $ATTRS"
