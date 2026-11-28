@@ -46,13 +46,17 @@ final class ServerSession: Identifiable {
 
     init(config: ServerConfig, password: String) {
         self.config = config
-        self.client = BackendFactory.make(config, password: password)
-        if let cached = ListCache.load(config.id) { store = cached }
+        if Demo.isOn {
+            self.client = BackendFactory.make(config, password: password, transport: Demo.transport(for: config))
+        } else {
+            self.client = BackendFactory.make(config, password: password)
+            if let cached = ListCache.load(config.id) { store = cached }
+        }
     }
 
     /// Saves the list for an instant start next time; at most every 30 s unless forced.
     func saveCache(force: Bool = false) {
-        guard store.rid > 0, force || Date.now.timeIntervalSince(lastCacheSave) > 30 else { return }
+        guard !Demo.isOn, store.rid > 0, force || Date.now.timeIntervalSince(lastCacheSave) > 30 else { return }
         lastCacheSave = .now
         ListCache.save(store.snapshot, for: config.id)
     }

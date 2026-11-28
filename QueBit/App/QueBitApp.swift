@@ -5,6 +5,7 @@ import QueBitCore
 struct QueBitApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel()
+    @State private var updater = Updater()
     @AppStorage(SettingsKey.menuBarMode) private var menuBarMode: MenuBarMode = .iconAndSpeed
 
     var body: some Scene {
@@ -16,11 +17,12 @@ struct QueBitApp: App {
                 .frame(minWidth: 900, minHeight: 500)
         }
         .defaultSize(width: 1360, height: 820)
-        .commands { AppCommands(model: model) }
+        .commands { AppCommands(model: model, updater: updater) }
 
         Settings {
             SettingsView()
                 .environment(model)
+                .environment(updater)
         }
 
         MenuBarExtra(isInserted: Binding(get: { menuBarMode != .hidden },
@@ -86,6 +88,7 @@ enum Theme {
 
 struct AppCommands: Commands {
     let model: AppModel
+    let updater: Updater
     @Environment(\.openWindow) private var openWindow
     @AppStorage(SettingsKey.detailsPlacement) private var detailsPlacement: DetailsPlacement = .trailing
 
@@ -97,6 +100,8 @@ struct AppCommands: Commands {
                     .version: "\(AppInfo.build) · \(AppInfo.commit)",
                 ])
             }
+            Button("Check for Updates…") { updater.checkForUpdates() }
+                .disabled(!updater.canCheck)
         }
         CommandGroup(replacing: .newItem) {
             Button("Add Torrent File…") {

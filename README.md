@@ -16,6 +16,10 @@
 
 </div>
 
+<p align="center">
+  <img src=".github/assets/screenshots/main-dark.png" alt="QueBit main window: torrent list, live speeds and details" width="100%">
+</p>
+
 ---
 
 QueBit manages the torrent clients running on your NAS, home server or seedbox from a Mac app that
@@ -43,6 +47,19 @@ and keyboard shortcuts — no web UI in a browser tab.
 - Menu bar item with live speeds, notifications with actions, Dock badge and progress
 - Light and dark themes, an accent color of your choice, outline or colorful icons
 - English and Russian
+- Automatic updates (Sparkle), signed with EdDSA
+
+## Screenshots
+
+| All servers in one list | Files and details on the side |
+| --- | --- |
+| <img src=".github/assets/screenshots/all-servers.png" alt="All Servers view"> | <img src=".github/assets/screenshots/files-light.png" alt="Light theme, file selection"> |
+
+<p align="center">
+  <img src=".github/assets/screenshots/settings.png" alt="Settings: theme, details placement, accent color, icons" width="62%">
+</p>
+
+<sub>Screenshots use QueBit's demo mode with freely licensed content: `open QueBit.app --args -QueBitDemo YES`.</sub>
 
 ## Install
 
@@ -50,6 +67,9 @@ and keyboard shortcuts — no web UI in a browser tab.
 2. Drag **QueBit** to **Applications**.
 3. Releases that are not notarized yet need one confirmation on first launch: right-click QueBit in
    Applications › **Open**, or run `xattr -dr com.apple.quarantine /Applications/QueBit.app`.
+
+QueBit checks for updates once a day and installs them from GitHub Releases (Settings › About to
+change that). Versions before 0.2.0 have no updater: download 0.2.0 once by hand.
 
 Requires **macOS 26**. QueBit asks for Local Network access to reach servers on your network.
 
@@ -105,6 +125,8 @@ git push origin main v0.2.0
 
 Add the `DEVELOPER_ID_*`, `APPLE_TEAM_ID` and `NOTARY_*` secrets (see
 [`release.yml`](.github/workflows/release.yml)) to get Developer ID signed, notarized builds.
+With `SPARKLE_PRIVATE_KEY` set, each release also gets an EdDSA-signed `appcast.xml`, which installed
+copies read from `releases/latest/download/appcast.xml`.
 
 ## Project layout
 
@@ -128,6 +150,7 @@ scripts/           colors, app icon, Russian strings, release helpers
 - Открыть, «Открыть с помощью», «Показать в Finder», быстрый просмотр и перетаскивание готовых
   загрузок — через сопоставление папки сервера с локальной или сетевой папкой
 - Значок в строке меню, уведомления с действиями, прогресс на иконке в Dock
+- Автообновление из GitHub Releases
 - Светлая и тёмная темы, свой цвет акцента, русский и английский интерфейс
 
 **Установка:** скачайте `.dmg` из [последнего релиза](https://github.com/bruno-ntmr/quebit/releases/latest)

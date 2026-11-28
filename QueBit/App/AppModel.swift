@@ -8,7 +8,7 @@ final class AppModel {
     private(set) var sessions: [UUID: ServerSession] = [:]
 
     var selectedServerID: UUID? {
-        didSet { UserDefaults.standard.set(selectedServerID?.uuidString, forKey: SettingsKey.selectedServer) }
+        didSet { if !Demo.isOn { UserDefaults.standard.set(selectedServerID?.uuidString, forKey: SettingsKey.selectedServer) } }
     }
 
     /// Links/files opened from Finder or the browser, waiting for the Add sheet.
@@ -33,6 +33,15 @@ final class AppModel {
     @ObservationIgnored let notifier = Notifier()
 
     init() {
+        if Demo.isOn {
+            // Made-up servers, nothing read from or written to the user's settings.
+            servers = Demo.servers
+            showAllServers = false
+            for config in servers { makeSession(config) }
+            selectedServerID = servers.first?.id
+            for session in sessions.values { session.connect() }
+            return
+        }
         servers = configStore.load()
         for config in servers { makeSession(config) }
         let saved = UserDefaults.standard.string(forKey: SettingsKey.selectedServer).flatMap(UUID.init)
@@ -60,7 +69,7 @@ final class AppModel {
 
     /// One merged list of every server's torrents instead of a single server.
     var showAllServers = UserDefaults.standard.bool(forKey: SettingsKey.allServers) {
-        didSet { UserDefaults.standard.set(showAllServers, forKey: SettingsKey.allServers) }
+        didSet { if !Demo.isOn { UserDefaults.standard.set(showAllServers, forKey: SettingsKey.allServers) } }
     }
 
     var canShowAllServers: Bool { servers.count > 1 }
@@ -117,6 +126,7 @@ final class AppModel {
 
     /// Called when the app quits: writes every list synchronously.
     func saveCaches() {
+        guard !Demo.isOn else { return }
         for session in sessions.values where session.store.rid > 0 {
             ListCache.saveNow(session.store.snapshot, for: session.id)
         }
@@ -146,7 +156,7 @@ final class AppModel {
 
     @discardableResult
     private func makeSession(_ config: ServerConfig) -> ServerSession {
-        let session = ServerSession(config: config, password: password(for: config.id))
+        let session = ServerSession(config: config, password: Demo.isOn ? "demo" : password(for: config.id))
         session.onSync = { [notifier, weak self] session, change in
             notifier.handle(change, server: session.config)
             if let self { DockProgress.update(Array(self.sessions.values)) }

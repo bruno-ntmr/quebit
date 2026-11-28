@@ -2,6 +2,16 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>SUFeedURL</key>
+	<string>$(QB_FEED_URL)</string>
+	<key>SUPublicEDKey</key>
+	<string>WnIdA/Z9YFb9Li57oWU7kgWEMbYVe3vI17STYphd6Tg=</string>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 	<key>QBGitCommit</key>
 	<string>$(QB_GIT_COMMIT)</string>
 	<key>QBRepositoryURL</key>

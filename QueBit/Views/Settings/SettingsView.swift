@@ -207,6 +207,9 @@ enum AppRelauncher {
 
 private struct AboutPane: View {
     @State private var copied = false
+    @Environment(Updater.self) private var updater
+    @State private var autoCheck = true
+    @State private var autoDownload = false
 
     var body: some View {
         VStack(spacing: 14) {
@@ -234,6 +237,33 @@ private struct AboutPane: View {
             }
             .buttonStyle(.bordered)
             .padding(.top, 4)
+
+            GroupBox {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Toggle("Check for updates automatically", isOn: $autoCheck)
+                            .onChange(of: autoCheck) { _, v in updater.automaticallyChecks = v }
+                        Spacer()
+                        Button("Check Now") { updater.checkForUpdates() }
+                            .disabled(!updater.canCheck)
+                    }
+                    Toggle("Download and install updates in the background", isOn: $autoDownload)
+                        .onChange(of: autoDownload) { _, v in updater.automaticallyDownloads = v }
+                        .disabled(!autoCheck)
+                    if let last = updater.lastCheck {
+                        Text("Last checked \(last.formatted(.relative(presentation: .named)))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .toggleStyle(.checkbox)
+                .padding(6)
+            }
+            .frame(maxWidth: 460)
+            .padding(.top, 8)
+            .onAppear {
+                autoCheck = updater.automaticallyChecks
+                autoDownload = updater.automaticallyDownloads
+            }
             Spacer()
             Text(verbatim: "\(AppInfo.fullDescription) · © 2026 bruno-ntmr · MIT License")
                 .font(.caption)

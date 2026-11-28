@@ -11,6 +11,10 @@ name: Release
 #   APPLE_TEAM_ID         e.g. ABCDE12345
 #   NOTARY_APPLE_ID       Apple ID email used for notarization
 #   NOTARY_PASSWORD       app-specific password for that Apple ID
+#
+# Auto-updates (Sparkle) need one more secret; without it the release has no appcast.xml and
+# installed copies are not offered the update:
+#   SPARKLE_PRIVATE_KEY   EdDSA private key: Sparkle's `generate_keys --account quebit -x key.txt`
 
 on:
   push:
@@ -24,6 +28,8 @@ jobs:
     runs-on: macos-26
     env:
       HAS_SIGNING: ${{ secrets.DEVELOPER_ID_P12 != '' }}
+      HAS_SPARKLE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY != '' }}
+      SPARKLE_VERSION: "2.10.1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,6 +82,8 @@ jobs:
             "${SIGN[@]}" build
           mkdir -p dist
           cp -R build/DerivedData/Build/Products/Release/QueBit.app dist/
+          # Without Developer ID: re-sign Sparkle and the app ad-hoc so they can load each other.
+          [ "$HAS_SIGNING" = "true" ] || scripts/adhoc-sign.sh dist/QueBit.app
           codesign --verify --deep --strict --verbose=2 dist/QueBit.app
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" dist/QueBit.app/Contents/Info.plist
 
@@ -109,6 +117,19 @@ jobs:
           echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
           echo "dmg=$DMG" >> "$GITHUB_OUTPUT"
 
+      - name: Sparkle appcast
+        if: env.HAS_SPARKLE_KEY == 'true'
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          curl -sL -o "$RUNNER_TEMP/sparkle.tar.xz" "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
+          mkdir -p "$RUNNER_TEMP/sparkle" && tar xf "$RUNNER_TEMP/sparkle.tar.xz" -C "$RUNNER_TEMP/sparkle"
+          SPARKLE_BIN="$RUNNER_TEMP/sparkle/bin" scripts/make-appcast.sh "dist/QueBit-$V.zip" "$V" "${{ steps.v.outputs.build }}" \
+            "https://github.com/${{ github.repository }}/releases/download/v$V/QueBit-$V.zip" \
+            "https://github.com/${{ github.repository }}/releases/tag/v$V"
+          cat dist/appcast.xml
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -121,5 +142,7 @@ jobs:
             NOTE="This build is not notarized. On first launch, right-click QueBit in Applications and choose **Open**, or run \`xattr -dr com.apple.quarantine /Applications/QueBit.app\`."
           fi
           printf '**QueBit %s** (build %s, %s) · requires macOS 26\n\n%s\n' "$V" "${{ steps.v.outputs.build }}" "${{ steps.v.outputs.commit }}" "$NOTE" > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" --title "QueBit $V" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --verify-tag \
-            "${{ steps.pkg.outputs.dmg }}" "${{ steps.pkg.outputs.zip }}" "dist/QueBit-$V.sha256"
+          ASSETS=("${{ steps.pkg.outputs.dmg }}" "${{ steps.pkg.outputs.zip }}" "dist/QueBit-$V.sha256")
+          # Installed copies read releases/latest/download/appcast.xml.
+          [ -f dist/appcast.xml ] && ASSETS+=(dist/appcast.xml)
+          gh release create "$TAG" --title "QueBit $V" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --verify-tag "${ASSETS[@]}"
