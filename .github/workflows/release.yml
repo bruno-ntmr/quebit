@@ -214,7 +214,8 @@ jobs:
               --channel $ch --outputDir releases
             if ($LASTEXITCODE) { throw "vpk upload $ch failed" }
           }
-          $notes = gh release view ${{ github.ref_name }} --json body -q .body
+          # gh prints the body line by line; join with newlines (a plain "$notes" would join them with spaces).
+          $notes = (gh release view ${{ github.ref_name }} --json body -q .body) -join "`n"
           $win = @"
 
           **Windows 11:** ``QueBit-win-x64-Setup.exe`` (most PCs) or ``QueBit-win-arm64-Setup.exe`` (ARM, Parallels on a Mac); portable ``.zip`` next to them. Installs per user, updates itself. Not code-signed yet: SmartScreen asks once (More info › Run anyway).
