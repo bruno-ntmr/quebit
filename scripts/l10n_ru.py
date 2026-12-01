@@ -226,6 +226,14 @@ RU = {
     "Unexpected response from the server.": "Неожиданный ответ сервера.",
     "Could not read the server response.": "Не удалось разобрать ответ сервера.",
     "The server address is not valid.": "Некорректный адрес сервера.",
+    # add sheet folder choice, inspector, list dates
+    "Browse Server…": "Папки на сервере…", "Choose in Finder…": "Выбрать в Finder…",
+    "Choose a folder inside %@": "Выберите папку внутри %@", "Open in Finder": "Открыть в Finder",
+    "Dates in the list": "Даты в списке",
+    "Filter trackers": "Фильтр трекеров", "Clear": "Очистить",
+    "Add Folder": "Добавить папку",
+    "Lets QueBit open downloaded files and show them in Finder. Add a pair for each place the server downloads to. A network disk is connected automatically when its password is saved in Finder.":
+        "QueBit сможет открывать загруженные файлы и показывать их в Finder. Добавьте пару для каждого места, куда сервер скачивает. Сетевой диск подключится сам, если его пароль сохранён в Finder.",
 }
 
 

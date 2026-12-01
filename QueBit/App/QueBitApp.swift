@@ -189,7 +189,7 @@ struct TorrentCommands: Commands {
             Button("Open") { a?.openContent() }
                 .keyboardShortcut(.downArrow, modifiers: .command)
                 .disabled(!finished)
-            if let single, finished, let session = a?.session, session.config.localAccess != nil {
+            if let single, finished, let session = a?.session, session.config.hasLocalFolders {
                 OpenWithMenu(torrent: single, config: session.config)
             }
             Button("Quick Look") { a?.quickLook() }

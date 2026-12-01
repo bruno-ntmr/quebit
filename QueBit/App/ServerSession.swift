@@ -124,6 +124,8 @@ final class ServerSession: Identifiable {
 
     private func pollLoop() async {
         while !Task.isCancelled {
+            var waitForUser = false
+            var wait: Duration?
             do {
                 if appVersion == nil {
                     appVersion = try await client.serverVersion()
@@ -144,16 +146,25 @@ final class ServerSession: Identifiable {
                 guard !Task.isCancelled else { return }
                 failures += 1
                 status = .failed(userMessage(for: error))
+                // Every failed login counts towards qBittorrent's IP ban. A wrong password is never retried on its
+                // own: the next try comes from new settings (reconfigure) or refreshNow(). A ban is waited out.
+                switch error as? QBitError {
+                case .invalidCredentials?: waitForUser = true
+                case .banned?: wait = .seconds(60)
+                default: break
+                }
             }
-            await sleep(pollInterval)
+            await sleep(waitForUser ? nil : wait ?? pollInterval)
         }
     }
 
-    private func sleep(_ duration: Duration) async {
+    /// Waits for `duration`, or with nil until refreshNow() or disconnect().
+    private func sleep(_ duration: Duration?) async {
         waitGeneration += 1
         let generation = waitGeneration
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
             wakeUp = cont
+            guard let duration else { return }
             Task { [weak self] in
                 try? await Task.sleep(for: duration)
                 self?.finishWait(generation)

@@ -28,6 +28,8 @@ struct AddTorrentSheet: View {
     @State private var error: String?
     @State private var importing = false
     @State private var browsing = false
+    @State private var suggester: PathSuggestions?
+    @State private var pathSuggestions: [String] = []
     @AppStorage(SettingsKey.magnetChooseFiles) private var magnetChooseFiles = true
     /// Magnet flow: added → waiting for metadata → choosing files.
     @State private var magnetStage: MagnetStage?
@@ -115,6 +117,16 @@ struct AddTorrentSheet: View {
                             .labelsHidden()
                             .textFieldStyle(.roundedBorder)
                             .truncationMode(.head)
+                            // Type a path: the server's folders under it and matching recent paths are offered.
+                            .textInputSuggestions {
+                                ForEach(pathSuggestions, id: \.self) { Text(verbatim: $0).textInputCompletion($0) }
+                            }
+                            .task(id: savePath) {
+                                let suggester = suggester ?? PathSuggestions(session: session)
+                                self.suggester = suggester
+                                let found = await suggester.suggestions(for: savePath, recent: recentPaths)
+                                if !Task.isCancelled { pathSuggestions = found }
+                            }
                         Menu {
                             if let serverDefault {
                                 Section("Server download folder") {
@@ -132,11 +144,15 @@ struct AddTorrentSheet: View {
                                 Button("Clear Recent") { recentPaths = []; RecentSavePaths.clear(session.id) }
                             }
                             Divider()
-                            Button("Browse…") { browsing = true }
+                            if session.config.hasLocalFolders {
+                                Button("Choose in Finder…") { chooseInFinder() }
+                            }
+                            Button("Browse Server…") { browsing = true }
                         } label: {
                             Text("Browse…")
                         } primaryAction: {
-                            browsing = true
+                            // With the server's folder mapped to this Mac: the Finder panel; otherwise the server's list.
+                            if session.config.hasLocalFolders { chooseInFinder() } else { browsing = true }
                         }
                         .fixedSize()
                     }
@@ -260,6 +276,17 @@ struct AddTorrentSheet: View {
            MagnetLink(clip) != nil,
            UserDefaults.standard.object(forKey: SettingsKey.suggestClipboardMagnets) as? Bool ?? true {
             links = clip
+        }
+    }
+
+    private func chooseInFinder() {
+        let start = savePath.trimmingCharacters(in: .whitespaces).isEmpty ? (serverDefault ?? "") : savePath
+        Task {
+            do {
+                if let path = try await LocalFiles.chooseServerFolder(config: session.config, startingAt: start) { savePath = path }
+            } catch {
+                self.error = error.localizedDescription
+            }
         }
     }
 

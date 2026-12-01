@@ -116,7 +116,7 @@ struct InspectorView: View {
                 switch tab {
                 case .general:
                     if layout == .wide {
-                        WideGeneralTab(torrent: torrent, details: details)
+                        WideGeneralTab(torrent: torrent, details: details, session: session)
                     } else {
                         GeneralTab(torrent: torrent, details: details, session: session)
                     }
@@ -176,6 +176,7 @@ extension InspectorView {
 private struct WideGeneralTab: View {
     let torrent: Torrent
     let details: TorrentDetails
+    let session: ServerSession
 
     var body: some View {
         ScrollView {
@@ -206,11 +207,21 @@ private struct WideGeneralTab: View {
                         row("Peers", Fmt.peers(connected: torrent.connectedLeechers, total: torrent.totalLeechers))
                     }
                     column {
-                        row("Save path", torrent.savePath)
+                        GridRow {
+                            Text("Save path").foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+                            SavePathText(session: session, torrent: torrent)
+                        }
+                        .font(.callout)
                         row("Added on", Fmt.date(torrent.addedOn))
                         if torrent.completedOn != nil { row("Completed on", Fmt.date(torrent.completedOn)) }
                         row("Time active", Fmt.duration(torrent.timeActive))
-                        if let p = details.properties, !p.comment.isEmpty { row("Comment", p.comment) }
+                        if let p = details.properties, !p.comment.isEmpty {
+                            GridRow {
+                                Text("Comment").foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+                                Text(Linkify.attributed(p.comment)).lineLimit(3).textSelection(.enabled)
+                            }
+                            .font(.callout)
+                        }
                         row("Hash", torrent.hash, mono: true)
                     }
                 }
@@ -319,7 +330,7 @@ private struct GeneralTab: View {
             }
 
             Section("Information") {
-                LabeledContent("Save path") { Text(verbatim: torrent.savePath).textSelection(.enabled) }
+                LabeledContent("Save path") { SavePathText(session: session, torrent: torrent) }
                 LabeledContent("Category") { Text(verbatim: torrent.category.isEmpty ? "—" : torrent.category) }
                 LabeledContent("Tags") { Text(verbatim: torrent.tags.isEmpty ? "—" : torrent.tagsText) }
                 LabeledContent("Added on", value: Fmt.date(torrent.addedOn))
@@ -327,7 +338,7 @@ private struct GeneralTab: View {
                 if let p = details.properties {
                     if let created = p.creationDate { LabeledContent("Created on", value: Fmt.date(created)) }
                     if !p.createdBy.isEmpty { LabeledContent("Created by") { Text(verbatim: p.createdBy) } }
-                    if !p.comment.isEmpty { LabeledContent("Comment") { Text(verbatim: p.comment).textSelection(.enabled) } }
+                    if !p.comment.isEmpty { LabeledContent("Comment") { Text(Linkify.attributed(p.comment)).textSelection(.enabled) } }
                 }
                 LabeledContent("Hash") {
                     Text(verbatim: torrent.hash).font(.caption.monospaced()).textSelection(.enabled)

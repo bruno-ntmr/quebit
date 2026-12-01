@@ -269,6 +269,16 @@
         }
       }
     },
+    "Add Folder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить папку"
+          }
+        }
+      }
+    },
     "Add Link": {
       "localizations": {
         "ru": {
@@ -685,6 +695,16 @@
         }
       }
     },
+    "Browse Server…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Папки на сервере…"
+          }
+        }
+      }
+    },
     "Browse…": {
       "localizations": {
         "ru": {
@@ -845,6 +865,16 @@
         }
       }
     },
+    "Choose a folder inside %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите папку внутри %@"
+          }
+        }
+      }
+    },
     "Choose an application to open “%@”.": {
       "localizations": {
         "ru": {
@@ -875,12 +905,32 @@
         }
       }
     },
+    "Choose in Finder…": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать в Finder…"
+          }
+        }
+      }
+    },
     "Choose…": {
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Выбрать…"
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Очистить"
           }
         }
       }
@@ -1276,6 +1326,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Тёмная"
+          }
+        }
+      }
+    },
+    "Dates in the list": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Даты в списке"
           }
         }
       }
@@ -1826,6 +1886,16 @@
         }
       }
     },
+    "Filter trackers": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фильтр трекеров"
+          }
+        }
+      }
+    },
     "First and Last Pieces First": {
       "localizations": {
         "ru": {
@@ -1933,6 +2003,7 @@
       }
     },
     "Free space": {
+      "extractionState": "stale",
       "localizations": {
         "ru": {
           "stringUnit": {
@@ -2226,11 +2297,22 @@
       }
     },
     "Lets QueBit open downloaded files and show them in Finder. A network disk is connected automatically when its password is saved in Finder.": {
+      "extractionState": "stale",
       "localizations": {
         "ru": {
           "stringUnit": {
             "state": "translated",
             "value": "Позволяет открывать загруженные файлы и показывать их в Finder. Сетевой диск подключится автоматически, если его пароль сохранён в Finder."
+          }
+        }
+      }
+    },
+    "Lets QueBit open downloaded files and show them in Finder. Add a pair for each place the server downloads to. A network disk is connected automatically when its password is saved in Finder.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QueBit сможет открывать загруженные файлы и показывать их в Finder. Добавьте пару для каждого места, куда сервер скачивает. Сетевой диск подключится сам, если его пароль сохранён в Finder."
           }
         }
       }
@@ -2861,6 +2943,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Открыть с помощью"
+          }
+        }
+      }
+    },
+    "Open in Finder": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть в Finder"
           }
         }
       }
@@ -3879,6 +3971,7 @@
       }
     },
     "The password is stored in the Keychain.": {
+      "extractionState": "stale",
       "localizations": {
         "ru": {
           "stringUnit": {

@@ -14,8 +14,8 @@ struct ServerDraft: Equatable {
     var trustSelfSigned = false
     var connectOnLaunch = true
     var refresh: Double = 0   // 0 = server default
-    var remoteFolder = ""
-    var localAccess: LocalAccess?
+    /// File access: server folders and the same folders on this Mac.
+    var folders: [FolderDraft] = []
     /// `nil` = detect automatically (only while adding a server).
     var kind: BackendKind?
 
@@ -25,8 +25,7 @@ struct ServerDraft: Equatable {
         id = c.id; name = c.name; url = c.url.absoluteString; username = c.username
         self.password = password; trustSelfSigned = c.trustSelfSigned; connectOnLaunch = c.connectOnLaunch
         refresh = c.refreshInterval ?? 0
-        localAccess = c.localAccess
-        remoteFolder = c.localAccess?.remotePath ?? ""
+        folders = c.localFolders.map { FolderDraft(remoteFolder: $0.remotePath, access: $0) }
         kind = c.kind
     }
 
@@ -48,12 +47,20 @@ struct ServerDraft: Equatable {
                                   url: url, username: username, trustSelfSigned: trustSelfSigned,
                                   connectOnLaunch: connectOnLaunch, refreshInterval: refresh > 0 ? refresh : nil)
         config.backendKind = kind ?? .qBittorrent
-        if var access = localAccess {
-            access.remotePath = remoteFolder.isEmpty ? "/" : remoteFolder
-            config.localAccess = access
+        config.localFolders = folders.compactMap { folder in
+            guard var access = folder.access else { return nil }
+            access.remotePath = folder.remoteFolder.isEmpty ? "/" : folder.remoteFolder
+            return access
         }
         return config
     }
+}
+
+/// One "folder on the server ↔ the same folder on this Mac" pair.
+struct FolderDraft: Equatable, Identifiable {
+    var id = UUID()
+    var remoteFolder = ""
+    var access: LocalAccess?
 }
 
 // MARK: - Servers pane
@@ -303,6 +310,40 @@ private struct ConnectionSection: View {
 private struct FileAccessSection: View {
     @Binding var draft: ServerDraft
     let session: ServerSession?
+
+    var body: some View {
+        ForEach($draft.folders) { $folder in
+            FolderPairSection(folder: $folder, session: session) {
+                draft.folders.removeAll { $0.id == folder.id }
+            }
+        }
+        Section {
+            Button("Add Folder") { addFolder() }
+        } footer: {
+            Text("Lets QueBit open downloaded files and show them in Finder. Add a pair for each place the server downloads to. A network disk is connected automatically when its password is saved in Finder.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    /// The first pair defaults to the server's download folder.
+    private func addFolder() {
+        var folder = FolderDraft()
+        if draft.folders.isEmpty, let session {
+            let id = folder.id
+            Task {
+                guard let path = try? await session.client.defaultSavePath(), !path.isEmpty,
+                      let i = draft.folders.firstIndex(where: { $0.id == id }), draft.folders[i].remoteFolder.isEmpty else { return }
+                draft.folders[i].remoteFolder = path
+            }
+        }
+        draft.folders.append(folder)
+    }
+}
+
+private struct FolderPairSection: View {
+    @Binding var folder: FolderDraft
+    let session: ServerSession?
+    let remove: () -> Void
     @State private var pickingLocalFolder = false
     @State private var browsingRemote = false
     @State private var check: String?
@@ -312,7 +353,7 @@ private struct FileAccessSection: View {
         Section {
             LabeledContent("Folder on server") {
                 HStack {
-                    Text(verbatim: draft.remoteFolder.isEmpty ? "—" : draft.remoteFolder)
+                    Text(verbatim: folder.remoteFolder.isEmpty ? "—" : folder.remoteFolder)
                         .font(.callout.monospaced())
                         .lineLimit(1).truncationMode(.middle)
                     Button("Choose…") { browsingRemote = true }
@@ -322,49 +363,36 @@ private struct FileAccessSection: View {
             .fileImporter(isPresented: $pickingLocalFolder, allowedContentTypes: [.folder]) { result in
                 guard case .success(let url) = result else { return }
                 do {
-                    draft.localAccess = try LocalFiles.makeAccess(remotePath: draft.remoteFolder, folder: url)
+                    folder.access = try LocalFiles.makeAccess(remotePath: folder.remoteFolder, folder: url)
                     check = nil
                 } catch {
                     check = error.localizedDescription
                 }
             }
             .sheet(isPresented: $browsingRemote) {
-                if let session { FolderPickerSheet(session: session, path: $draft.remoteFolder) }
-            }
-            .task {
-                // Default the server folder to qBittorrent's download folder.
-                guard draft.remoteFolder.isEmpty || draft.remoteFolder == "/", let session,
-                      let savePath = try? await session.client.defaultSavePath(), !savePath.isEmpty else { return }
-                if draft.remoteFolder.isEmpty || draft.remoteFolder == "/" { draft.remoteFolder = savePath }
+                if let session { FolderPickerSheet(session: session, path: $folder.remoteFolder) }
             }
             LabeledContent("Folder on this Mac") {
                 HStack {
-                    Text(verbatim: draft.localAccess?.displayPath ?? String(localized: "Not set"))
+                    Text(verbatim: folder.access?.displayPath ?? String(localized: "Not set"))
                         .font(.callout.monospaced())
-                        .foregroundStyle(draft.localAccess == nil ? .secondary : .primary)
+                        .foregroundStyle(folder.access == nil ? .secondary : .primary)
                         .lineLimit(1).truncationMode(.middle)
                     Button("Choose…") { pickingLocalFolder = true }
                 }
             }
-        } footer: {
-            Text("Lets QueBit open downloaded files and show them in Finder. A network disk is connected automatically when its password is saved in Finder.")
-                .font(.caption).foregroundStyle(.secondary)
-        }
-        if draft.localAccess != nil {
-            Section {
-                HStack {
-                    if checking { ProgressView().controlSize(.small) }
-                    if let check { Text(verbatim: check).font(.callout).foregroundStyle(.secondary).lineLimit(2) }
-                    Spacer()
-                    Button("Check") { Task { await runCheck() } }.disabled(checking)
-                    Button("Remove", role: .destructive) { draft.localAccess = nil; check = nil }
-                }
+            HStack {
+                if checking { ProgressView().controlSize(.small) }
+                if let check { Text(verbatim: check).font(.callout).foregroundStyle(.secondary).lineLimit(2) }
+                Spacer()
+                Button("Check") { Task { await runCheck() } }.disabled(checking || folder.access == nil)
+                Button("Remove", role: .destructive, action: remove)
             }
         }
     }
 
     private func runCheck() async {
-        guard let access = draft.localAccess else { return }
+        guard let access = folder.access else { return }
         checking = true
         defer { checking = false }
         do {

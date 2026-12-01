@@ -29,7 +29,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         guard !change.isFullUpdate else { return }
         let defaults = UserDefaults.standard
         // "Open" needs to know where the files are on this Mac.
-        let completedCategory = server.localAccess == nil ? Self.errorCategory : Self.completedCategory
+        let completedCategory = !server.hasLocalFolders ? Self.errorCategory : Self.completedCategory
         if defaults.object(forKey: SettingsKey.notifyCompleted) as? Bool ?? true {
             for t in change.completed {
                 post(title: String(localized: "Download complete"), body: "\(t.name) · \(Fmt.bytes(t.size))",

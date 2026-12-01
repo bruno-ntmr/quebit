@@ -125,6 +125,8 @@ struct ServerWindowContent: View {
                     }
                 }
             }
+            // Esc hides the details (the search field uses Esc itself first); a double-click brings them back.
+            .onExitCommand { if showInspector { showInspector = false } }
             .safeAreaInset(edge: .bottom, spacing: 0) { StatusBar(session: session, shown: rows.count) }
         }
         .navigationTitle(filterTitle)

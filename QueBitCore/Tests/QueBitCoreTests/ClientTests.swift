@@ -189,12 +189,35 @@ extension URLRequest {
         #expect(access.relativeComponents(of: "/downloadsX/a") == nil, "prefix must match whole components")
         #expect(access.relativeComponents(of: "/srv/a") == nil)
         #expect(LocalAccess.relativeComponents(of: "/a/b", under: "/") == ["a", "b"])
+        #expect(access.serverPath(components: ["movies", "2026"]) == "/downloads/movies/2026")
+        #expect(access.serverPath(components: []) == "/downloads")
+        #expect(LocalAccess.serverPath(root: "/", components: []) == "/")
+    }
+
+    @Test func severalFolderMappings() throws {
+        // A config with the single mapping of older versions loads as a list of one.
+        let old = #"{"id":"6B1B3E2C-7A4A-4E0B-9C1D-2F1D7A0B3C4D","name":"N","url":"http://nas:8080/","username":"admin","trustSelfSigned":false,"connectOnLaunch":true,"localAccess":{"remotePath":"/downloads","bookmark":"","displayPath":"/Volumes/downloads"}}"#
+        let decoded = try JSONDecoder().decode(ServerConfig.self, from: Data(old.utf8))
+        #expect(decoded.localFolders.map(\.remotePath) == ["/downloads"])
+
+        var config = decoded
+        config.localFolders = [
+            LocalAccess(remotePath: "/data", bookmark: Data(), displayPath: "/Volumes/data"),
+            LocalAccess(remotePath: "/data/movies", bookmark: Data(), displayPath: "/Volumes/movies"),
+            LocalAccess(remotePath: "/media", bookmark: Data(), displayPath: "/Volumes/media"),
+        ]
+        #expect(config.localFolder(for: "/data/movies/2026")?.remotePath == "/data/movies")
+        #expect(config.localFolder(for: "/data/linux")?.remotePath == "/data")
+        #expect(config.localFolder(for: "/srv/x") == nil)
+        let json = String(decoding: try JSONEncoder().encode(config), as: UTF8.self)
+        #expect(json.contains("localFolders") && !json.contains("localAccess"))
+        #expect(try JSONDecoder().decode(ServerConfig.self, from: Data(json.utf8)).localFolders.count == 3)
     }
 
     @Test func oldConfigsStillDecode() throws {
         let json = #"[{"id":"6B1B3E2C-7A4A-4E0B-9C1D-2F1D7A0B3C4D","name":"N","url":"http://nas:8080/","username":"admin","trustSelfSigned":false,"connectOnLaunch":true}]"#
         let configs = try JSONDecoder().decode([ServerConfig].self, from: Data(json.utf8))
-        #expect(configs.first?.localAccess == nil)
+        #expect(configs.first?.hasLocalFolders == false)
     }
 
     @Test func magnetParsing() throws {

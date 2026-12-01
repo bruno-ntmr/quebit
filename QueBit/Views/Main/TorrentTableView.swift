@@ -13,6 +13,8 @@ struct TorrentTableView: View {
     @Binding var scrollTarget: String?
 
     @State private var sortOrder = TorrentSort.load()
+    /// Read in the date columns so they redraw when the format changes in Settings.
+    @AppStorage(SettingsKey.isoDates) private var isoDates = false
     @Environment(AppModel.self) private var model
 
     /// Sorted by the clicked column, ties broken by name and hash. Without the tie-breaker rows with
@@ -80,7 +82,7 @@ struct TorrentTableView: View {
     /// the server's file-access mapping only when the drop asks for the data.
     private func dragProvider(for torrent: Torrent) -> NSItemProvider? {
         let config = session.config
-        guard torrent.progress >= 1, config.localAccess != nil else { return nil }
+        guard torrent.progress >= 1, config.hasLocalFolders else { return nil }
         let provider = NSItemProvider()
         provider.suggestedName = torrent.name
         let type: UTType = FileKind.of(torrent) == .folder ? .folder : .data
@@ -143,6 +145,14 @@ struct TorrentTableView: View {
             .width(min: 44, ideal: 56)
             .alignment(.trailing)
             .customizationID("eta")
+
+            TableColumn("Downloaded", value: \.downloaded) { (t: Torrent) in
+                Text(Fmt.bytes(t.downloaded)).numeric().foregroundStyle(.secondary)
+            }
+            .width(min: 60, ideal: 76)
+            .alignment(.trailing)
+            .customizationID("downloaded")
+            .defaultVisibility(.hidden)
     }
 
     @TableColumnBuilder<Torrent, KeyPathComparator<Torrent>>
@@ -160,6 +170,13 @@ struct TorrentTableView: View {
             .width(min: 44, ideal: 60)
             .alignment(.trailing)
             .customizationID("peers")
+
+            TableColumn("Uploaded", value: \.uploaded) { (t: Torrent) in
+                Text(Fmt.bytes(t.uploaded)).numeric().foregroundStyle(.secondary)
+            }
+            .width(min: 60, ideal: 76)
+            .alignment(.trailing)
+            .customizationID("uploaded")
 
             TableColumn("Ratio", value: \.ratio) { (t: Torrent) in
                 Text(Fmt.ratio(t.ratio)).numeric(weight: t.ratio >= 1 ? .semibold : .regular)
@@ -183,13 +200,13 @@ struct TorrentTableView: View {
             .defaultVisibility(.hidden)
 
             TableColumn("Added On", value: \.addedSortKey) { (t: Torrent) in
-                Text(Fmt.shortDate(t.addedOn)).numeric().foregroundStyle(.secondary)
+                Text(Fmt.shortDate(t.addedOn)).numeric().foregroundStyle(.secondary).id(isoDates)
             }
             .width(min: 106, ideal: 118)
             .customizationID("added")
 
             TableColumn("Completed On", value: \.completedSortKey) { (t: Torrent) in
-                Text(Fmt.shortDate(t.completedOn)).numeric().foregroundStyle(.secondary)
+                Text(Fmt.shortDate(t.completedOn)).numeric().foregroundStyle(.secondary).id(isoDates)
             }
             .width(min: 106, ideal: 118)
             .customizationID("completed")
@@ -321,6 +338,8 @@ enum TorrentSort {
         case "seeds": KeyPathComparator(\Torrent.seedsSortKey, order: order)
         case "peers": KeyPathComparator(\Torrent.peersSortKey, order: order)
         case "ratio": KeyPathComparator(\Torrent.ratio, order: order)
+        case "downloaded": KeyPathComparator(\Torrent.downloaded, order: order)
+        case "uploaded": KeyPathComparator(\Torrent.uploaded, order: order)
         case "category": KeyPathComparator(\Torrent.category, order: order)
         case "tags": KeyPathComparator(\Torrent.tagsText, order: order)
         case "added": KeyPathComparator(\Torrent.addedSortKey, order: order)
@@ -332,7 +351,7 @@ enum TorrentSort {
     }
 
     private static let ids = ["name", "size", "progress", "status", "dlspeed", "upspeed", "eta", "seeds", "peers",
-                              "ratio", "category", "tags", "added", "completed", "savePath", "queue"]
+                              "ratio", "downloaded", "uploaded", "category", "tags", "added", "completed", "savePath", "queue"]
 
     static func load() -> [KeyPathComparator<Torrent>] {
         let defaults = UserDefaults.standard

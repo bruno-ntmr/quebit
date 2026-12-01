@@ -12,10 +12,32 @@ public struct ServerConfig: Sendable, Hashable, Codable, Identifiable {
     public var connectOnLaunch: Bool
     /// Polling interval in seconds; `nil` = use the server's `refresh_interval`.
     public var refreshInterval: Double?
-    /// Where the server's download folder is reachable from this Mac (local or network volume).
-    public var localAccess: LocalAccess?
+    /// Server folders reachable from this Mac (local or network volumes), e.g. /downloads and /media.
+    /// `nil` in configs saved before several were supported: then `legacyLocalAccess` holds the only one.
+    private var savedLocalFolders: [LocalAccess]?
+    private var legacyLocalAccess: LocalAccess?
     /// Server type; `nil` in configs saved before Transmission support = qBittorrent.
     public var backendKind: BackendKind?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, url, username, trustSelfSigned, connectOnLaunch, refreshInterval, backendKind
+        case savedLocalFolders = "localFolders"
+        case legacyLocalAccess = "localAccess"
+    }
+
+    /// All folder mappings (old configs: their single one).
+    public var localFolders: [LocalAccess] {
+        get { savedLocalFolders ?? legacyLocalAccess.map { [$0] } ?? [] }
+        set { savedLocalFolders = newValue; legacyLocalAccess = nil }
+    }
+
+    public var hasLocalFolders: Bool { !localFolders.isEmpty }
+
+    /// The mapping that covers a server path: the most specific one when they nest (/data and /data/movies).
+    public func localFolder(for serverPath: String) -> LocalAccess? {
+        localFolders.filter { $0.relativeComponents(of: serverPath) != nil }
+            .max { $0.remotePath.split(separator: "/").count < $1.remotePath.split(separator: "/").count }
+    }
 
     public var kind: BackendKind {
         get { backendKind ?? .qBittorrent }
@@ -76,6 +98,18 @@ public struct LocalAccess: Sendable, Hashable, Codable {
         let parts = path.split(separator: "/", omittingEmptySubsequences: true)
         guard parts.count >= rootParts.count, Array(parts.prefix(rootParts.count)) == rootParts else { return nil }
         return parts.dropFirst(rootParts.count).map(String.init)
+    }
+
+    /// The server path for components below `remotePath`: `/downloads` + ["movies", "2026"] → `/downloads/movies/2026`.
+    public func serverPath(components: [String]) -> String {
+        Self.serverPath(root: remotePath, components: components)
+    }
+
+    public static func serverPath(root: String, components: [String]) -> String {
+        var path = root
+        while path.hasSuffix("/") { path.removeLast() }
+        for c in components { path += "/" + c }
+        return path.isEmpty ? "/" : path
     }
 }
 

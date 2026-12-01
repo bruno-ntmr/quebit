@@ -8,6 +8,10 @@ struct SidebarView: View {
     @AppStorage("sidebar.expanded.categories") private var categoriesExpanded = true
     @AppStorage("sidebar.expanded.tags") private var tagsExpanded = true
     @AppStorage("sidebar.expanded.trackers") private var trackersExpanded = false
+    /// Filters a long tracker list; the selected tracker always stays visible.
+    @State private var trackerQuery = ""
+    /// The filter field appears from this many trackers on (same as Windows).
+    private static let trackerSearchThreshold = 6
 
     var body: some View {
         let counts = SidebarCounts(session: session)
@@ -48,7 +52,12 @@ struct SidebarView: View {
             if !counts.trackerHosts.isEmpty {
                 Section {
                     headerRow(CollapsibleHeader(title: "Trackers", count: counts.trackerHosts.count, isExpanded: $trackersExpanded))
-                    ForEach(trackersExpanded ? counts.trackerHosts : [], id: \.self) { host in
+                    if trackersExpanded && counts.trackerHosts.count >= Self.trackerSearchThreshold {
+                        TrackerFilterField(text: $trackerQuery)
+                            .selectionDisabled()
+                            .listRowSeparator(.hidden)
+                    }
+                    ForEach(trackersExpanded ? visibleTrackers(counts.trackerHosts) : [], id: \.self) { host in
                         row(Text(verbatim: host), .tracker, counts.tracker[host] ?? 0)
                             .tag(SidebarFilter.tracker(host))
                     }
@@ -56,6 +65,12 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+    }
+
+    private func visibleTrackers(_ hosts: [String]) -> [String] {
+        let query = trackerQuery.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return hosts }
+        return hosts.filter { $0.localizedCaseInsensitiveContains(query) || filter == .tracker($0) }
     }
 
     private func headerRow(_ header: CollapsibleHeader) -> some View {
@@ -269,5 +284,33 @@ struct SpeedBars: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+
+/// Search field with a clear button above the tracker list; Esc clears it.
+private struct TrackerFilterField: View {
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).imageScale(.small)
+            TextField("Filter trackers", text: $text)
+                .textFieldStyle(.plain)
+                .onKeyPress(.escape) {
+                    guard !text.isEmpty else { return .ignored }
+                    text = ""
+                    return .handled
+                }
+            if !text.isEmpty {
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help("Clear")
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
     }
 }

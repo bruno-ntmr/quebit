@@ -72,7 +72,7 @@ struct TorrentContextMenu: View {
 
         if let single, single.progress >= 1 {
             Button { actions.openContent() } label: { SymbolLabel("Open", .open) }
-            if session.config.localAccess != nil {
+            if session.config.hasLocalFolders {
                 OpenWithMenu(torrent: single, config: session.config)
             }
             Button { actions.quickLook() } label: { Label("Quick Look", systemImage: "eye") }

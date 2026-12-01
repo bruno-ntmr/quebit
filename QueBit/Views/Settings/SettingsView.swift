@@ -28,6 +28,7 @@ private struct GeneralSettings: View {
     @AppStorage(SettingsKey.menuBarMode) private var menuBarMode: MenuBarMode = .iconAndSpeed
     @AppStorage(SettingsKey.showAddOptions) private var showAddOptions = true
     @AppStorage(SettingsKey.suggestClipboardMagnets) private var clipboardMagnets = true
+    @AppStorage(SettingsKey.isoDates) private var isoDates = false
     @State private var language = AppLanguage.current
     @State private var languageChanged = false
 
@@ -39,6 +40,12 @@ private struct GeneralSettings: View {
                 }
                 .pickerStyle(.segmented)
                 .onChange(of: theme) { _, new in Theme.apply(new) }
+
+                Picker("Dates in the list", selection: $isoDates) {
+                    Text(verbatim: Date.now.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year(.twoDigits)
+                        .hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits))).tag(false)
+                    Text(verbatim: "2026-11-30 14:05").tag(true)
+                }
 
                 Picker("Torrent details", selection: $detailsPlacement) {
                     ForEach(DetailsPlacement.allCases) { Text($0.title).tag($0) }

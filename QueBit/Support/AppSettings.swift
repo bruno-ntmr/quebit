@@ -2,6 +2,8 @@ import SwiftUI
 
 enum SettingsKey {
     static let theme = "appearance.theme"
+    /// Table dates as 2026-11-30 14:05 instead of the system format.
+    static let isoDates = "appearance.isoDates"
     static let iconStyle = "appearance.iconStyle"
     static let detailsPlacement = "appearance.detailsPlacement"
     static let menuBarMode = "menuBar.mode"

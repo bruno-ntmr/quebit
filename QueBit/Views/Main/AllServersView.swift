@@ -221,7 +221,7 @@ struct AllServersContent: View {
             Button("Show in Server") { openInServer(ids.first!) }
             if torrents[0].progress >= 1 {
                 Button { g.actions.openContent() } label: { SymbolLabel("Open", .open) }
-                if g.session.config.localAccess != nil {
+                if g.session.config.hasLocalFolders {
                     OpenWithMenu(torrent: torrents[0], config: g.session.config)
                 }
             }

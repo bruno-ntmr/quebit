@@ -29,7 +29,7 @@ final class OpenWithCache {
 
     /// Resolves the target in the background; no-op when cached or not applicable.
     func prefetch(_ torrent: Torrent, config: ServerConfig) {
-        guard torrent.progress >= 1, config.localAccess != nil else { return }
+        guard torrent.progress >= 1, config.hasLocalFolders else { return }
         let key = Self.key(config.id, torrent.hash)
         guard targets[key] == nil, !loading.contains(key) else { return }
         loading.insert(key)

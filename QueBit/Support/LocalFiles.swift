@@ -58,7 +58,7 @@ enum LocalFiles {
     /// drag & drop and "Open" hand the file to other apps, which read it after our call returns.
     private static var openRoots: [Data: URL] = [:]
 
-    private static func root(for access: LocalAccess) async throws -> URL {
+    static func root(for access: LocalAccess) async throws -> URL {
         if let root = openRoots[access.bookmark],
            FileManager.default.fileExists(atPath: root.path(percentEncoded: false)) {
             return root
@@ -71,8 +71,9 @@ enum LocalFiles {
 
     /// Local URL of a server path (file or folder) under the mapped folder.
     static func localURL(for serverPath: String, config: ServerConfig) async throws -> URL {
-        guard let access = config.localAccess else { throw Failure.notConfigured }
-        guard let components = access.relativeComponents(of: serverPath) else {
+        guard config.hasLocalFolders else { throw Failure.notConfigured }
+        guard let access = config.localFolder(for: serverPath),
+              let components = access.relativeComponents(of: serverPath) else {
             throw Failure.outsideMappedFolder(serverPath)
         }
         let root = try await root(for: access)

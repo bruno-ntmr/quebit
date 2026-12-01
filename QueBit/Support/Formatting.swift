@@ -37,15 +37,28 @@ enum Fmt {
         value < 0 ? "∞" : value.formatted(.number.precision(.fractionLength(2)))
     }
 
-    /// Compact numeric date for table cells: "28.10.26 20:52" (order follows the locale).
+    static var isoDates: Bool { UserDefaults.standard.bool(forKey: SettingsKey.isoDates) }
+
+    private static let isoShort: DateFormatter = iso("yyyy-MM-dd HH:mm")
+    private static let isoLong: DateFormatter = iso("yyyy-MM-dd HH:mm:ss")
+    private static func iso(_ format: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = format
+        return f
+    }
+
+    /// Compact numeric date for table cells: "28.10.26 20:52" (order follows the locale), or ISO "2026-10-28 20:52".
     static func shortDate(_ date: Date?) -> String {
         guard let date else { return "" }
+        if isoDates { return isoShort.string(from: date) }
         return date.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year(.twoDigits)
                                 .hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits))
     }
 
     static func date(_ date: Date?) -> String {
         guard let date else { return "" }
+        if isoDates { return isoLong.string(from: date) }
         return date.formatted(date: .abbreviated, time: .shortened)
     }
 
