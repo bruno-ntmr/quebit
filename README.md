@@ -60,7 +60,14 @@ and keyboard shortcuts — no web UI in a browser tab.
   <img src=".github/assets/screenshots/settings.png" alt="Settings: theme, details placement, accent color, icons" width="62%">
 </p>
 
-<sub>Screenshots use QueBit's demo mode with freely licensed content: `open QueBit.app --args -QueBitDemo YES`.</sub>
+### Windows 11
+
+| Dark theme, details of a download | Light theme, choosing files |
+| --- | --- |
+| <img src=".github/assets/screenshots/windows-dark.png" alt="QueBit for Windows in the dark theme: torrent list, sidebar filters and the details panel"> | <img src=".github/assets/screenshots/windows-light.png" alt="QueBit for Windows in the light theme with the Files tab"> |
+
+<sub>Screenshots use QueBit's demo mode with freely licensed content: `open QueBit.app --args -QueBitDemo YES` on a Mac,
+`QueBit.exe --demo` on Windows.</sub>
 
 ## Install
 

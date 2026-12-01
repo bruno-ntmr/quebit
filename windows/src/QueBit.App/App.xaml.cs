@@ -54,7 +54,9 @@ public partial class App : Application
         _instance = SingleInstance.TryStart(args.Payload, demo ? "-demo" : "");
         if (_instance is null) { Shutdown(); return; }
 
-        var settings = demo ? new AppSettings { CloseToTray = !bench } : AppSettings.Load();
+        // --no-notify: demo without notifications (clean screenshots).
+        var settings = demo ? new AppSettings { CloseToTray = !bench, NotifyCompleted = !args.Has("--no-notify"), NotifyErrors = !args.Has("--no-notify") }
+                            : AppSettings.Load();
         L.Load(args.Get("--lang") ?? settings.Language);
         Fmt.IsoDates = (args.Get("--dates") ?? settings.DateFormat) == "iso";
         if (demo)
