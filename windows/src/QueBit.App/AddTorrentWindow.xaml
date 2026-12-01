@@ -1,0 +1,229 @@
+<ui:FluentWindow x:Class="QueBit.App.AddTorrentWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:l="clr-namespace:QueBit.App.Support"
+                 xmlns:vm="clr-namespace:QueBit.App.ViewModels"
+                 Title="{l:T 'Add torrents'}" Width="760" Height="720" MinWidth="620" MinHeight="520"
+                 WindowStartupLocation="CenterOwner" ShowInTaskbar="False" AllowDrop="True" Drop="OnDrop"
+                 ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica">
+    <ui:FluentWindow.Resources>
+        <!-- File list with check boxes and the "will download" summary; DataContext = AddTorrentViewModel. -->
+        <DataTemplate x:Key="FileChooser">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding FilesSummary}" Margin="2,6,0,0" FontSize="12"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Border CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" MinHeight="120" MaxHeight="420">
+                    <ListBox ItemsSource="{Binding Files}" Background="Transparent" BorderThickness="0"
+                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource NavItemStyle}">
+                                <Setter Property="MinHeight" Value="28" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:FileChoice}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Margin="12,0,0,0" FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" Typography.NumeralAlignment="Tabular" />
+                                    <CheckBox IsChecked="{Binding Wanted}" MinWidth="0" Padding="6,0,0,0">
+                                        <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" FontSize="13" />
+                                    </CheckBox>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </DockPanel>
+        </DataTemplate>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,16,0,6" />
+        </Style>
+    </ui:FluentWindow.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ui:TitleBar Grid.Row="0" Title="{l:T 'Add torrents'}" ShowMinimize="False" ShowMaximize="False" />
+
+        <!-- Form -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="20,0,20,0"
+                      Visibility="{Binding IsForm, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Margin="0,0,14,0">
+                <TextBlock FontSize="13" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                    <Run Text="{l:T 'To server'}" /><Run Text=": " /><Run Text="{Binding ServerName, Mode=OneWay}" FontWeight="SemiBold" />
+                </TextBlock>
+
+                <!-- Torrent files -->
+                <DockPanel Margin="0,10,0,6">
+                    <ui:Button DockPanel.Dock="Right" Content="{l:T 'Choose files…'}" Icon="{ui:SymbolIcon DocumentAdd24}" Click="OnChooseFiles" />
+                    <TextBlock Text="{l:T 'Torrent files'}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Sources}" Visibility="{Binding HasSources, Converter={StaticResource BoolToVisibility}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:TorrentSource}">
+                            <Border Padding="12,8" Margin="0,0,0,4" CornerRadius="6" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                                <DockPanel>
+                                    <ui:Button DockPanel.Dock="Right" Appearance="Transparent" Icon="{ui:SymbolIcon Dismiss24}" Padding="6"
+                                               Click="OnRemoveSource" Tag="{Binding}" ToolTip="{l:T Remove}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{l:T 'Drop .torrent files here or choose them.'}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                           Visibility="{Binding HasSources, Converter={StaticResource InverseBoolToVisibility}}" />
+
+                <!-- Links -->
+                <TextBlock Text="{l:T 'Magnet links or URLs'}" Style="{StaticResource SectionTitle}" />
+                <ui:TextBox Text="{Binding Links, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="NoWrap"
+                            MinHeight="64" MaxHeight="140" VerticalScrollBarVisibility="Auto" PlaceholderText="magnet:?xt=urn:btih:…" />
+                <CheckBox Content="{l:T 'Choose files after metadata is received'}" IsChecked="{Binding ChooseMagnetFiles}" Margin="0,6,0,0"
+                          Visibility="{Binding IsSingleMagnet, Converter={StaticResource BoolToVisibility}}" />
+
+                <!-- Where -->
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="200" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="{l:T 'Save to'}" Style="{StaticResource SectionTitle}" />
+                        <DockPanel>
+                            <ui:Button x:Name="BrowseButton" DockPanel.Dock="Right" Content="{l:T 'Browse…'}" Margin="6,0,0,0" Click="OnBrowse" />
+                            <Grid>
+                                <!-- Type a path: the server's folders and recent paths are suggested below (↓, Enter or click). -->
+                                <ui:TextBox x:Name="SavePathBox" ClearButtonEnabled="False" Text="{Binding SavePath, UpdateSourceTrigger=PropertyChanged}" Padding="10,6,34,6"
+                                            PlaceholderText="{Binding DefaultSavePath}" ToolTip="{l:T 'A folder on the server. Empty: the server default.'}"
+                                            TextChanged="OnSavePathTyped" PreviewKeyDown="OnSavePathKey" LostKeyboardFocus="OnSavePathLostFocus" />
+                                <ui:Button HorizontalAlignment="Right" Margin="0,0,3,0" Padding="6,4" Appearance="Transparent" Click="OnShowRecent"
+                                           ToolTip="{l:T 'Recent folders'}" Focusable="False">
+                                    <ui:Button.Icon><ui:SymbolIcon Symbol="ChevronDown16" /></ui:Button.Icon>
+                                </ui:Button>
+                                <Popup x:Name="SuggestPopup" PlacementTarget="{Binding ElementName=SavePathBox}" Placement="Bottom" StaysOpen="True"
+                                       IsOpen="{Binding SuggestionsOpen}" AllowsTransparency="True" Width="{Binding ActualWidth, ElementName=SavePathBox}">
+                                    <Border Background="{DynamicResource ApplicationBackgroundBrush}" BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
+                                            BorderThickness="1" CornerRadius="6" Padding="4" Margin="0,2,0,0">
+                                        <ListBox x:Name="SuggestList" ItemsSource="{Binding Suggestions}" MaxHeight="260" Focusable="False"
+                                                 PreviewMouseLeftButtonUp="OnSuggestionClicked" Background="Transparent" BorderThickness="0" />
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                        </DockPanel>
+                        <TextBlock FontSize="12" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}">
+                            <Run Text="{l:T 'Default'}" /><Run Text=": " /><Run Text="{Binding DefaultSavePath, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Visibility="{Binding HasCategories, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{l:T Category}" Style="{StaticResource SectionTitle}" />
+                        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" IsEditable="True"
+                                  Text="{Binding Category, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="200" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Visibility="{Binding HasTags, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{l:T Tags}" Style="{StaticResource SectionTitle}" />
+                        <ui:TextBox Text="{Binding Tags, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{l:T Comma-separated}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Visibility="{Binding HasLayout, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{l:T 'Content layout'}" Style="{StaticResource SectionTitle}" />
+                        <ComboBox ItemsSource="{Binding Layouts}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Layout}" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Options -->
+                <WrapPanel Margin="0,16,0,0" Orientation="Horizontal">
+                    <CheckBox Content="{l:T 'Start download'}" IsChecked="{Binding StartNow}" Margin="0,0,24,6" />
+                    <CheckBox Content="{l:T 'Sequential download'}" IsChecked="{Binding Sequential}" Margin="0,0,24,6"
+                              Visibility="{Binding HasSequential, Converter={StaticResource BoolToVisibility}}" />
+                    <CheckBox Content="{l:T 'First and last pieces first'}" IsChecked="{Binding FirstLast}" Margin="0,0,24,6"
+                              Visibility="{Binding HasFirstLast, Converter={StaticResource BoolToVisibility}}" />
+                    <CheckBox Content="{l:T 'Skip hash check'}" IsChecked="{Binding SkipChecking}" Margin="0,0,24,6"
+                              Visibility="{Binding HasSkipCheck, Converter={StaticResource BoolToVisibility}}" />
+                    <CheckBox Content="{l:T 'Add to top of queue'}" IsChecked="{Binding TopOfQueue}" Margin="0,0,24,6"
+                              Visibility="{Binding HasQueue, Converter={StaticResource BoolToVisibility}}" />
+                </WrapPanel>
+
+                <!-- Files of a single torrent -->
+                <StackPanel Visibility="{Binding ShowFiles, Converter={StaticResource BoolToVisibility}}">
+                    <DockPanel Margin="0,10,0,6">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <ui:Button Content="{l:T 'Select all'}" Appearance="Transparent" Click="OnSelectAll" />
+                            <ui:Button Content="{l:T 'Select none'}" Appearance="Transparent" Click="OnSelectNone" />
+                        </StackPanel>
+                        <TextBlock Text="{l:T Files}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FileChooser}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Magnet: waiting for metadata / choosing files / timed out -->
+        <Grid Grid.Row="1" Margin="20,0,20,0" Visibility="{Binding IsForm, Converter={StaticResource InverseBoolToVisibility}}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460"
+                        Visibility="{Binding IsWaiting, Converter={StaticResource BoolToVisibility}}">
+                <ui:ProgressRing IsIndeterminate="True" Width="40" Height="40" />
+                <TextBlock Text="{l:T 'Fetching metadata from peers…'}" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,6" />
+                <TextBlock Text="{l:T 'The torrent has been added. Its file list appears as soon as the server receives it.'}"
+                           TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460"
+                        Visibility="{Binding IsTimeout, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{l:T 'Metadata hasn’t arrived yet'}" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                <TextBlock Text="{l:T 'The torrent stays on the server and will download all files once metadata arrives. You can deselect files later in the details.'}"
+                           TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+            <DockPanel Visibility="{Binding IsChoosing, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel DockPanel.Dock="Top" Margin="0,4,0,8">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <ui:Button Content="{l:T 'Select all'}" Appearance="Transparent" Click="OnSelectAll" />
+                        <ui:Button Content="{l:T 'Select none'}" Appearance="Transparent" Click="OnSelectNone" />
+                    </StackPanel>
+                    <TextBlock Text="{l:T 'Choose files to download'}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource FileChooser}" />
+            </DockPanel>
+        </Grid>
+
+        <!-- Buttons -->
+        <Border Grid.Row="2" Padding="20,12" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <!-- form -->
+                    <ui:Button Content="{l:T Cancel}" Click="OnCancel" Margin="8,0,0,0" MinWidth="96" IsCancel="True"
+                               Visibility="{Binding IsForm, Converter={StaticResource BoolToVisibility}}" />
+                    <ui:Button Content="{l:T Add}" Appearance="Primary" Click="OnAdd" Margin="8,0,0,0" MinWidth="96" IsDefault="True"
+                               IsEnabled="{Binding CanAdd}" Visibility="{Binding IsForm, Converter={StaticResource BoolToVisibility}}" />
+                    <!-- magnet stages -->
+                    <ui:Button Content="{l:T 'Remove Torrent'}" Click="OnRemovePending" Margin="8,0,0,0"
+                               Visibility="{Binding IsForm, Converter={StaticResource InverseBoolToVisibility}}" />
+                    <ui:Button Content="{l:T 'Download All Files'}" Click="OnDownloadAll" Margin="8,0,0,0"
+                               Visibility="{Binding IsWaiting, Converter={StaticResource BoolToVisibility}}" />
+                    <ui:Button Content="{l:T Add}" Appearance="Primary" Click="OnFinishMagnet" Margin="8,0,0,0" MinWidth="96"
+                               Visibility="{Binding IsChoosing, Converter={StaticResource BoolToVisibility}}" />
+                    <ui:Button Content="{l:T Close}" Appearance="Primary" Click="OnCancel" Margin="8,0,0,0" MinWidth="96"
+                               Visibility="{Binding IsTimeout, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+                <ui:ProgressRing DockPanel.Dock="Left" IsIndeterminate="True" Width="18" Height="18" Margin="0,0,10,0"
+                                 Visibility="{Binding Busy, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource StatusErrorBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</ui:FluentWindow>

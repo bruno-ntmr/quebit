@@ -7,3 +7,4 @@ build/
 .swiftpm/
 *.xcscmblueprint
 .build-clt/
+dist/

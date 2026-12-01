@@ -4,11 +4,12 @@
 
 # QueBit
 
-**A native macOS remote for qBittorrent and Transmission.**
+**A native remote for qBittorrent and Transmission — for macOS and Windows 11.**
 
 [![Release](https://img.shields.io/github/v/release/bruno-ntmr/quebit?label=release&color=F5A524)](https://github.com/bruno-ntmr/quebit/releases/latest)
 [![CI](https://github.com/bruno-ntmr/quebit/actions/workflows/ci.yml/badge.svg)](https://github.com/bruno-ntmr/quebit/actions/workflows/ci.yml)
 ![macOS 26](https://img.shields.io/badge/macOS-26-black?logo=apple)
+![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -73,6 +74,18 @@ change that). Versions before 0.2.0 have no updater: download 0.2.0 once by hand
 
 Requires **macOS 26**. QueBit asks for Local Network access to reach servers on your network.
 
+### Windows
+
+The Windows 11 version (WPF, same features, Windows look and habits) is in the same releases:
+
+- `QueBit-win-x64-Setup.exe` for most PCs, `QueBit-win-arm64-Setup.exe` for ARM laptops and Windows in
+  Parallels on a Mac. One click, installs for the current user without admin rights, adds the .NET 10
+  Desktop Runtime if it is missing, and updates itself from GitHub Releases.
+- `QueBit-win-*-Portable.zip`: unpack anywhere and run `QueBit.exe` (needs the .NET 10 Desktop Runtime).
+- The installers are not code-signed yet: SmartScreen asks once (**More info › Run anyway**).
+
+Sources and build notes: [`windows/`](windows/README.md).
+
 ### Server setup
 
 | Client | What to enable |
@@ -123,7 +136,8 @@ scripts/bump-version.sh 0.2.0
 git push origin main v0.2.0
 ```
 
-Add the `DEVELOPER_ID_*`, `APPLE_TEAM_ID` and `NOTARY_*` secrets (see
+The tag builds both versions in one release: the Mac job publishes it, the Windows job then adds its
+installers and update feeds. Add the `DEVELOPER_ID_*`, `APPLE_TEAM_ID` and `NOTARY_*` secrets (see
 [`release.yml`](.github/workflows/release.yml)) to get Developer ID signed, notarized builds.
 With `SPARKLE_PRIVATE_KEY` set, each release also gets an EdDSA-signed `appcast.xml`, which installed
 copies read from `releases/latest/download/appcast.xml`.
@@ -134,6 +148,7 @@ copies read from `releases/latest/download/appcast.xml`.
 QueBit/            SwiftUI app: windows, sidebar, inspector, sheets, settings, menu bar
 QueBitCore/        Swift package: qBittorrent and Transmission clients, sync, models, bencode
 Config/            Info.plist and entitlements (sandboxed, network client)
+windows/           Windows 11 app (WPF, .NET 10) with its own copy of the core and tests
 scripts/           colors, app icon, Russian strings, release helpers
 ```
 
@@ -141,7 +156,7 @@ scripts/           colors, app icon, Russian strings, release helpers
 
 ## Русский
 
-**QueBit** — нативное приложение для macOS, чтобы управлять qBittorrent и Transmission на домашнем
+**QueBit** — нативное приложение для macOS и Windows 11, чтобы управлять qBittorrent и Transmission на домашнем
 сервере, NAS или сидбоксе.
 
 - Несколько серверов и режим «Все серверы» с общим списком
@@ -156,6 +171,10 @@ scripts/           colors, app icon, Russian strings, release helpers
 **Установка:** скачайте `.dmg` из [последнего релиза](https://github.com/bruno-ntmr/quebit/releases/latest)
 и перетащите QueBit в «Программы». Если релиз не нотаризован, при первом запуске нажмите на
 приложении правой кнопкой › «Открыть». Нужна macOS 26.
+
+**Windows 11:** в том же релизе `QueBit-win-x64-Setup.exe` (обычные ПК) или `QueBit-win-arm64-Setup.exe`
+(ARM-ноутбуки и Windows в Parallels на Mac). Ставится без прав администратора и сам обновляется.
+Установщик пока не подписан: SmartScreen один раз спросит — «Подробнее › Выполнить в любом случае».
 
 ## License
 

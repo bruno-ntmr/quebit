@@ -1,7 +1,9 @@
 name: Release
 
-# Push a tag like v0.2.0 to build QueBit and publish a GitHub release with a .dmg and a .zip.
-#   git tag v0.2.0 && git push origin v0.2.0
+# Push a tag like v0.3.0 to build QueBit for Mac and Windows and publish one GitHub release:
+#   git tag v0.3.0 && git push origin v0.3.0
+# The Mac job creates the release (.dmg, .zip, Sparkle appcast); the Windows job then adds its installers and the
+# Velopack update feeds to it (installed Windows copies update from there).
 #
 # Signing is optional. Without the secrets below the app is ad-hoc signed: it runs, but on first
 # launch macOS asks to confirm it (right-click › Open). With them it is signed with Developer ID
@@ -149,3 +151,72 @@ jobs:
           # Installed copies read releases/latest/download/appcast.xml.
           [ -f dist/appcast.xml ] && ASSETS+=(dist/appcast.xml)
           gh release create "$TAG" --title "QueBit $V" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --verify-tag "${ASSETS[@]}"
+
+  windows:
+    # After the Mac job: it creates the release; this one adds to it.
+    needs: release
+    runs-on: windows-latest
+    # Windows signing is optional; without it SmartScreen warns on first download. Either:
+    #   WINDOWS_CERT_PFX_BASE64 (the .pfx) + WINDOWS_SIGN_PARAMS, e.g. /fd sha256 /tr http://timestamp.digicert.com /td sha256 /f cert.pfx /p <password>
+    #   or Azure Trusted Signing: AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_SIGNING_METADATA (metadata.json)
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    env:
+      VPK_VERSION: "1.2.161"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Version
+        id: v
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart('v')
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Tests
+        run: dotnet test tests/QueBit.Core.Tests --nologo -v q
+
+      - name: Install vpk
+        run: |
+          dotnet tool install -g vpk --version $env:VPK_VERSION
+          "$env:USERPROFILE\.dotnet\tools" >> $env:GITHUB_PATH
+
+      - name: Signing setup
+        env:
+          PFX: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          SIGN: ${{ secrets.WINDOWS_SIGN_PARAMS }}
+          AZ_META: ${{ secrets.AZURE_SIGNING_METADATA }}
+        run: |
+          if ($env:PFX) { [IO.File]::WriteAllBytes("$PWD/cert.pfx", [Convert]::FromBase64String($env:PFX)) }
+          if ($env:SIGN) { "SIGN_PARAMS=$($env:SIGN)" >> $env:GITHUB_ENV }
+          elseif ($env:AZ_META) { $env:AZ_META | Out-File -Encoding utf8 "$PWD/metadata.json"; "AZURE_TRUSTED_SIGNING_METADATA=$PWD/metadata.json" >> $env:GITHUB_ENV }
+
+      - name: Pack (x64 and arm64)
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        # -FromGitHub fetches the previous release so delta updates are built (the first one has none).
+        run: ./scripts/pack.ps1 -Version ${{ steps.v.outputs.version }} -FromGitHub
+
+      - name: Add to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          foreach ($ch in 'win-x64', 'win-arm64') {
+            vpk upload github --repoUrl https://github.com/${{ github.repository }} --token $env:GH_TOKEN `
+              --tag ${{ github.ref_name }} --releaseName "QueBit ${{ steps.v.outputs.version }}" --merge --publish `
+              --channel $ch --outputDir releases
+            if ($LASTEXITCODE) { throw "vpk upload $ch failed" }
+          }
+          $notes = gh release view ${{ github.ref_name }} --json body -q .body
+          $win = @"
+
+          **Windows 11:** ``QueBit-win-x64-Setup.exe`` (most PCs) or ``QueBit-win-arm64-Setup.exe`` (ARM, Parallels on a Mac); portable ``.zip`` next to them. Installs per user, updates itself. Not code-signed yet: SmartScreen asks once (More info › Run anyway).
+          "@
+          gh release edit ${{ github.ref_name }} --notes "$notes$win"

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QueBit.App/QueBit.App.csproj" />
+    <Project Path="src/QueBit.Core/QueBit.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QueBit.Core.Tests/QueBit.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,197 @@
+<Application x:Class="QueBit.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:support="clr-namespace:QueBit.App.Support"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ui:ThemesDictionary Theme="Dark" />
+                <ui:ControlsDictionary />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Status colours (same hues as the Mac app); App.ApplyStatusColors swaps them for light/dark. -->
+            <SolidColorBrush x:Key="StatusDownloadingBrush" Color="#FFFBBF24" />
+            <SolidColorBrush x:Key="StatusSeedingBrush" Color="#FF34D399" />
+            <SolidColorBrush x:Key="StatusStalledBrush" Color="#FF94A3B8" />
+            <SolidColorBrush x:Key="StatusStoppedBrush" Color="#FF98989D" />
+            <SolidColorBrush x:Key="StatusQueuedBrush" Color="#FFA1A1A6" />
+            <SolidColorBrush x:Key="StatusCheckingBrush" Color="#FFA78BFA" />
+            <SolidColorBrush x:Key="StatusMovingBrush" Color="#FF60A5FA" />
+            <SolidColorBrush x:Key="StatusErrorBrush" Color="#FFF87171" />
+            <SolidColorBrush x:Key="ProgressTrackBrush" Color="#22FFFFFF" />
+
+            <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+            <support:NotNullConverter x:Key="NotNull" />
+            <support:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
+            <support:NotZeroToVisibilityConverter x:Key="NotZero" />
+
+            <Style x:Key="FieldLabel" TargetType="TextBlock">
+                <Setter Property="Margin" Value="0,14,0,6" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Style>
+
+            <!-- Windows 11 navigation list item: subtle fill and an accent pill when selected. The right margin keeps
+                 content clear of WPF-UI's overlay scrollbar. Used by the sidebar and the server list in Settings. -->
+            <Style x:Key="NavItemStyle" TargetType="ListBoxItem">
+                <Setter Property="Margin" Value="0,1,14,1" />
+                <Setter Property="MinHeight" Value="32" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <!-- Windows 11 navigation look: subtle fill and an accent pill on the selected item. -->
+                        <ControlTemplate TargetType="ListBoxItem">
+                            <Border x:Name="Bd" CornerRadius="4" Background="Transparent" SnapsToDevicePixels="True">
+                                <Grid>
+                                    <Border x:Name="Pill" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left"
+                                            Background="{DynamicResource SystemAccentColorPrimaryBrush}" Visibility="Collapsed" />
+                                    <ContentPresenter Margin="12,0,10,0" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                    <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Grid cells: plain TextBlocks, vertically centred, tabular digits for numbers. -->
+            <Style x:Key="CellText" TargetType="TextBlock">
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Margin" Value="8,0" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            </Style>
+            <Style x:Key="NumericCell" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+            </Style>
+            <Style x:Key="DownCell" TargetType="TextBlock" BasedOn="{StaticResource NumericCell}">
+                <Setter Property="Foreground" Value="{DynamicResource StatusDownloadingBrush}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <Style x:Key="UpCell" TargetType="TextBlock" BasedOn="{StaticResource NumericCell}">
+                <Setter Property="Foreground" Value="{DynamicResource StatusSeedingBrush}" />
+            </Style>
+            <Style x:Key="SecondaryCell" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Style>
+            <!-- Table rows: WPF-UI's look, but the selection pill is drawn over the row instead of in its own Auto-width
+                 column (which pushed every cell 3 px right on selection), and no focus rectangle on cells (it showed up
+                 around a cell after switching back to the window). -->
+            <Style x:Key="GridRowStyle" TargetType="DataGridRow">
+                <Setter Property="OverridesDefaultStyle" Value="True" />
+                <Setter Property="Margin" Value="0,1" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="SnapsToDevicePixels" Value="True" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Validation.ErrorTemplate" Value="{x:Null}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="DataGridRow">
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4" SnapsToDevicePixels="True">
+                                <Grid>
+                                    <SelectiveScrollingGrid>
+                                        <SelectiveScrollingGrid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </SelectiveScrollingGrid.ColumnDefinitions>
+                                        <DataGridCellsPresenter Grid.Column="1" ItemsPanel="{TemplateBinding ItemsPanel}"
+                                                                SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                                    </SelectiveScrollingGrid>
+                                    <Rectangle x:Name="Pill" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left"
+                                               VerticalAlignment="Center" Fill="{DynamicResource SystemAccentColorPrimaryBrush}" Visibility="Collapsed"
+                                               IsHitTestVisible="False" />
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ListViewItemBackgroundPointerOver}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- OverridesDefaultStyle: without it WPF's own theme style still applies and paints the selected row's text
+                 white (system highlight text) while the window is active. -->
+            <Style x:Key="GridCellStyle" TargetType="DataGridCell">
+                <Setter Property="OverridesDefaultStyle" Value="True" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="DataGridCell">
+                            <Border Padding="6,0" Background="Transparent" SnapsToDevicePixels="True">
+                                <ContentPresenter VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- Tabs (details panel, Settings): Windows 11 SelectorBar look. Unselected tabs are quieter text, hover gets a
+                 subtle fill, the selected tab primary text with an accent pill underneath. Width never changes on select. -->
+            <Style TargetType="TabItem">
+                <Setter Property="OverridesDefaultStyle" Value="True" />
+                <!-- The tab's content fills the panel; without these (OverridesDefaultStyle drops WPF's defaults) it took only
+                     the width it needed, half of a wide window. -->
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="Padding" Value="12,5" />
+                <Setter Property="Margin" Value="0,0,2,0" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TabItem">
+                            <Grid x:Name="Header" SnapsToDevicePixels="True" Background="Transparent">
+                                <Border x:Name="Bd" CornerRadius="5" Background="Transparent" Margin="0,2,0,7" Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                                </Border>
+                                <Border x:Name="Pill" Width="18" Height="3" CornerRadius="1.5" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                                        Margin="0,0,0,2" Background="{DynamicResource SystemAccentColorPrimaryBrush}" Visibility="Collapsed" />
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <!-- The header's own hover: TabItem.IsMouseOver is also true over the tab's content (its logical
+                                     child), which lit the tab up while the mouse moved over the panel. -->
+                                <Trigger SourceName="Header" Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                </Trigger>
+                                <MultiTrigger>
+                                    <MultiTrigger.Conditions>
+                                        <Condition Property="IsSelected" Value="True" />
+                                        <Condition SourceName="Header" Property="IsMouseOver" Value="False" />
+                                    </MultiTrigger.Conditions>
+                                    <Setter TargetName="Bd" Property="Background" Value="Transparent" />
+                                </MultiTrigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
