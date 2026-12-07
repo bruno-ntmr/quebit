@@ -11,7 +11,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>QueBit.App</RootNamespace>
     <AssemblyName>QueBit</AssemblyName>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Program.Main runs Velopack's install/update hooks before WPF starts. -->
     <StartupObject>QueBit.App.Program</StartupObject>
