@@ -95,7 +95,8 @@ enum DockProgress {
         tile.badgeLabel = downloading.isEmpty ? nil : "\(downloading.count)"
         let total = downloading.reduce(Int64(0)) { $0 + $1.size }
         let done = downloading.reduce(0.0) { $0 + Double($1.size) * $1.progress }
-        let fraction: Double? = downloading.isEmpty || total == 0 ? nil : done / Double(total)
+        // Rounded to 0.5 %: the bar is ~90 px wide, so finer steps only redraw the Dock tile for nothing.
+        let fraction: Double? = downloading.isEmpty || total == 0 ? nil : (done / Double(total) * 200).rounded() / 200
 
         if view == nil {
             let v = DockProgressView(frame: NSRect(origin: .zero, size: tile.size))

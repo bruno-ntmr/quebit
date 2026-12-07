@@ -119,24 +119,23 @@ struct StatusChip: View {
 // MARK: - Progress
 
 /// Gradient capsule with moving diagonal stripes and the percentage inside — for downloads in progress.
+/// The stripes are a Core Animation layer that the render server scrolls on its own: the app does no work per frame,
+/// so a table full of downloads costs nothing between refreshes.
 struct ActiveProgressBar: View {
     let fraction: Double
 
     var body: some View {
         let f = min(max(fraction, 0), 1)
-        TimelineView(.animation(minimumInterval: 1 / 20)) { context in
-            let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
-            GeometryReader { geo in
-                let filled = geo.size.width * f
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.quaternary)
-                    Capsule()
-                        .fill(LinearGradient(colors: [Color.systemAccent.opacity(0.85), Color.systemAccent],
-                                             startPoint: .leading, endPoint: .trailing))
-                        .overlay(Stripes(phase: phase).clipShape(.capsule))
-                        .frame(width: max(filled, geo.size.height))
-                    label(filled: filled)
-                }
+        GeometryReader { geo in
+            let filled = geo.size.width * f
+            ZStack(alignment: .leading) {
+                Capsule().fill(.quaternary)
+                Capsule()
+                    .fill(LinearGradient(colors: [Color.systemAccent.opacity(0.85), Color.systemAccent],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .overlay(MovingStripes().clipShape(.capsule))
+                    .frame(width: max(filled, geo.size.height))
+                label(filled: filled)
             }
         }
         .frame(height: 15)
@@ -152,27 +151,86 @@ struct ActiveProgressBar: View {
     }
 }
 
-private struct Stripes: View {
-    let phase: Double
+/// Diagonal stripes sliding right, one period per second, run entirely by Core Animation.
+private struct MovingStripes: NSViewRepresentable {
+    func makeNSView(context: Context) -> StripesView { StripesView() }
+    func updateNSView(_ view: StripesView, context: Context) {}
+}
 
-    var body: some View {
-        Canvas { context, size in
-            let step: CGFloat = 12
-            let offset = CGFloat(phase) * step
-            var path = Path()
-            var x = -size.height - step + offset
-            while x < size.width + step {
-                path.move(to: CGPoint(x: x, y: size.height))
-                path.addLine(to: CGPoint(x: x + size.height, y: 0))
-                path.addLine(to: CGPoint(x: x + size.height + step / 2, y: 0))
-                path.addLine(to: CGPoint(x: x + step / 2, y: size.height))
-                path.closeSubpath()
-                x += step
-            }
-            context.fill(path, with: .color(.white.opacity(0.18)))
+private final class StripesView: NSView {
+    private static let step: CGFloat = 12
+    private static let height: CGFloat = 15
+    /// One tile of the stripe pattern, drawn once for the whole app.
+    private static let tile: CGImage? = {
+        let scale: CGFloat = 2
+        let w = Int(step * scale), h = Int(height * scale)
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.scaleBy(x: scale, y: scale)
+        ctx.setFillColor(CGColor(gray: 1, alpha: 0.18))
+        // Same geometry as before: parallelograms leaning right, half a step wide, one per step, overlapping the tile edges so it wraps.
+        var x = -height - step
+        while x < step {
+            ctx.move(to: CGPoint(x: x, y: 0))
+            ctx.addLine(to: CGPoint(x: x + height, y: height))
+            ctx.addLine(to: CGPoint(x: x + height + step / 2, y: height))
+            ctx.addLine(to: CGPoint(x: x + step / 2, y: 0))
+            ctx.closePath()
+            x += step
         }
-        .allowsHitTesting(false)
+        ctx.fillPath()
+        return ctx.makeImage()
+    }()
+
+    private let stripes = CAReplicatorLayer()
+    private let piece = CALayer()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        stripes.anchorPoint = .zero
+        stripes.instanceTransform = CATransform3DMakeTranslation(Self.step, 0, 0)
+        piece.anchorPoint = .zero
+        piece.frame = CGRect(x: 0, y: 0, width: Self.step, height: Self.height)
+        piece.contents = Self.tile
+        piece.contentsGravity = .resize
+        stripes.addSublayer(piece)
+        layer?.addSublayer(stripes)
     }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.cornerRadius = min(bounds.width, bounds.height) / 2
+        // One extra period on the left so sliding right never shows an edge.
+        stripes.frame = CGRect(x: -Self.step, y: 0, width: bounds.width + Self.step * 2, height: max(bounds.height, Self.height))
+        stripes.instanceCount = Int((bounds.width / Self.step).rounded(.up)) + 2
+        CATransaction.commit()
+        startIfNeeded()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        startIfNeeded()
+    }
+
+    private func startIfNeeded() {
+        guard window != nil, stripes.animation(forKey: "slide") == nil else { return }
+        let slide = CABasicAnimation(keyPath: "transform.translation.x")
+        slide.fromValue = 0
+        slide.toValue = Self.step
+        slide.duration = 1
+        slide.repeatCount = .infinity
+        slide.isRemovedOnCompletion = false
+        stripes.add(slide, forKey: "slide")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 /// Muted capsule with the percentage inside — paused / queued / stalled downloads.
