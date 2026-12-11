@@ -24,6 +24,7 @@ struct AllServersContent: View {
     @State private var selection = Set<String>()
     @State private var sortOrder = [KeyPathComparator(\ServerTorrent.torrent.addedSortKey, order: .reverse)]
     @State private var deleting: [String]?
+    @AppStorage(SettingsKey.isoDates) private var isoDates = false
 
     private static let statuses: [StatusFilter] = [.all, .downloading, .seeding, .completed, .stopped, .active, .errored]
 
@@ -35,9 +36,9 @@ struct AllServersContent: View {
         sessions.flatMap { s in s.torrents.map { ServerTorrent(serverID: s.id, serverName: s.config.name, torrent: $0) } }
     }
 
-    private var rows: [ServerTorrent] {
+    private func filteredRows(from all: [ServerTorrent]) -> [ServerTorrent] {
         let words = search.split(separator: " ").map(String.init)
-        return allRows.filter { row in
+        return all.filter { row in
             switch filter {
             case .status(let s): guard s.matches(row.torrent) else { return false }
             case .server(let id): guard row.serverID == id else { return false }
@@ -57,9 +58,10 @@ struct AllServersContent: View {
     }
 
     var body: some View {
-        let rows = rows
+        let all = allRows
+        let rows = filteredRows(from: all)
         NavigationSplitView {
-            sidebar
+            sidebar(all)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
         } detail: {
             table(rows)
@@ -70,11 +72,18 @@ struct AllServersContent: View {
         .searchable(text: $search, placement: .toolbar, prompt: Text("Filter by name"))
         .toolbar { toolbar }
         .onAppear {
-            for s in sessions { s.connect(); s.isInBackground = false }
+            for s in sessions { s.connect() }
+            updateBackgroundState()
         }
         .onDisappear {
             for s in sessions where s.id != model.selectedServerID { s.isInBackground = true }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in
+            for s in sessions { s.isInBackground = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didUnhideNotification)) { _ in updateBackgroundState() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didMiniaturizeNotification)) { _ in updateBackgroundState() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didDeminiaturizeNotification)) { _ in updateBackgroundState() }
         .onChange(of: model.pendingAdd, initial: true) { _, pending in
             // Adding needs a target server: hand over to the selected one.
             if pending != nil { model.showAllServers = false }
@@ -84,8 +93,8 @@ struct AllServersContent: View {
                 OpenWithCache.shared.prefetch(t, config: g.session.config)
             }
         }
-        .onChange(of: allRows.count) { _, _ in
-            selection.formIntersection(allRows.map(\.id))
+        .onChange(of: all.count) { _, _ in
+            selection.formIntersection(all.map(\.id))
         }
         .confirmationDialog(deleting.map { $0.count == 1 ? Text("Delete Torrent?") : Text("Delete \($0.count) Torrents?") } ?? Text(""),
                             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
@@ -98,12 +107,15 @@ struct AllServersContent: View {
 
     // MARK: Sidebar
 
-    private var sidebar: some View {
-        let all = allRows
+    private func sidebar(_ all: [ServerTorrent]) -> some View {
+        var counts: [StatusFilter: Int] = [:]
+        for row in all {
+            for s in Self.statuses where s.matches(row.torrent) { counts[s, default: 0] += 1 }
+        }
         return List(selection: Binding(get: { filter }, set: { if let v = $0 { filter = v } })) {
             Section("Status") {
                 ForEach(Self.statuses, id: \.self) { status in
-                    let count = all.count { status.matches($0.torrent) }
+                    let count = counts[status] ?? 0
                     Label { Text(status.titleResource) } icon: { SymbolIcon(status.symbol) }
                         .badge(count)
                         .opacity(count == 0 ? 0.45 : 1)
@@ -196,7 +208,7 @@ struct AllServersContent: View {
             .alignment(.trailing)
 
             TableColumn("Added On", value: \.torrent.addedSortKey) { (r: ServerTorrent) in
-                Text(Fmt.shortDate(r.torrent.addedOn)).numeric().foregroundStyle(.secondary)
+                Text(Fmt.shortDate(r.torrent.addedOn)).numeric().foregroundStyle(.secondary).id(isoDates)
             }
             .width(min: 106, ideal: 118)
         }
@@ -327,6 +339,11 @@ struct AllServersContent: View {
         guard let g = groups([id]).first, let hash = g.actions.hashes.first else { return }
         model.select(g.session.id)
         model.reveal = (g.session.id, hash)
+    }
+
+    private func updateBackgroundState() {
+        let bg = NSApp.isHidden || NSApp.windows.contains { $0.frameAutosaveName == "QueBit.MainWindow" && $0.isMiniaturized }
+        for s in sessions { s.isInBackground = bg }
     }
 
     private func copy(_ values: [String]) {

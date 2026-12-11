@@ -5,6 +5,7 @@ import QueBitCore
 struct TorrentTableView: View {
     let session: ServerSession
     let torrents: [Torrent]
+    let dataVersion: Int
     @Binding var selection: Set<String>
     let present: (MainSheet) -> Void
     let showInspector: () -> Void
@@ -12,14 +13,36 @@ struct TorrentTableView: View {
     /// A row to scroll to once (e.g. after a notification click); reset by the table.
     @Binding var scrollTarget: String?
 
-    @State private var sortOrder = TorrentSort.load()
+    @State private var sortOrder: [KeyPathComparator<Torrent>]
+    @State private var sortedTorrents: [Torrent]
     /// Read in the date columns so they redraw when the format changes in Settings.
     @AppStorage(SettingsKey.isoDates) private var isoDates = false
     @Environment(AppModel.self) private var model
 
+    private struct SortKey: Equatable {
+        let dataVersion: Int
+        let sortOrder: [KeyPathComparator<Torrent>]
+    }
+
+    init(session: ServerSession, torrents: [Torrent], dataVersion: Int, selection: Binding<Set<String>>,
+         present: @escaping (MainSheet) -> Void, showInspector: @escaping () -> Void,
+         quickLook: @escaping () -> Void, scrollTarget: Binding<String?>) {
+        self.session = session
+        self.torrents = torrents
+        self.dataVersion = dataVersion
+        _selection = selection
+        self.present = present
+        self.showInspector = showInspector
+        self.quickLook = quickLook
+        _scrollTarget = scrollTarget
+        let initialOrder = TorrentSort.load()
+        _sortOrder = State(initialValue: initialOrder)
+        _sortedTorrents = State(initialValue: Self.sort(torrents, by: initialOrder))
+    }
+
     /// Sorted by the clicked column, ties broken by name and hash. Without the tie-breaker rows with
     /// equal values (100 %, "Queued") reshuffle on every refresh, because torrents come from a dictionary.
-    private var sortedTorrents: [Torrent] {
+    private static func sort(_ torrents: [Torrent], by sortOrder: [KeyPathComparator<Torrent>]) -> [Torrent] {
         torrents.sorted { a, b in
             for comparator in sortOrder {
                 switch comparator.compare(a, b) {
@@ -57,6 +80,9 @@ struct TorrentTableView: View {
         // Alternating backgrounds also paint empty filler stripes below the last row.
         .alternatingRowBackgrounds(.disabled)
         .onChange(of: sortOrder) { _, new in TorrentSort.save(new) }
+        .onChange(of: SortKey(dataVersion: dataVersion, sortOrder: sortOrder)) { _, key in
+            sortedTorrents = Self.sort(torrents, by: key.sortOrder)
+        }
         .onKeyPress(.space) {
             guard !selection.isEmpty else { return .ignored }
             quickLook()

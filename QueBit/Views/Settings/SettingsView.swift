@@ -88,9 +88,12 @@ private struct GeneralSettings: View {
                     languageChanged = true
                 }
                 if languageChanged {
-                    Text("The language changes after QueBit is restarted.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        Text("The language changes after QueBit is restarted.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Button("Restart Now") { AppRelauncher.relaunch() }.controlSize(.small)
+                    }
                 }
             }
             Section {
@@ -148,6 +151,7 @@ private struct IconStyleCard: View {
 }
 
 private struct NotificationSettings: View {
+    @Environment(AppModel.self) private var model
     @AppStorage(SettingsKey.notifyCompleted) private var completed = true
     @AppStorage(SettingsKey.notifyErrors) private var errors = true
     @AppStorage(SettingsKey.dockProgress) private var dock = true
@@ -160,7 +164,7 @@ private struct NotificationSettings: View {
             }
             Section {
                 Toggle("Show download count and progress on the Dock icon", isOn: $dock)
-                    .onChange(of: dock) { _, _ in DockProgress.update([]) }
+                    .onChange(of: dock) { _, _ in DockProgress.update(Array(model.sessions.values)) }
             }
         }
         .formStyle(.grouped)
@@ -204,9 +208,10 @@ enum AppRelauncher {
     /// Starts a fresh copy once this one has quit, then quits.
     static func relaunch() {
         let path = Bundle.main.bundlePath
+        let pid = String(ProcessInfo.processInfo.processIdentifier)
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/sh")
-        task.arguments = ["-c", "while kill -0 \(ProcessInfo.processInfo.processIdentifier) 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"\(path)\""]
+        task.arguments = ["-c", #"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; /usr/bin/open "$2""#, "--", pid, path]
         try? task.run()
         NSApp.terminate(nil)
     }

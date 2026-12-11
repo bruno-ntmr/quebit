@@ -7,22 +7,22 @@ public protocol HTTPTransport: Sendable {
 
 /// `URLSession`-based transport. Each client gets its own ephemeral session; cookies are
 /// handled manually by `QBitClient`, so sessions of different servers never mix.
-public final class URLSessionTransport: NSObject, HTTPTransport, URLSessionDelegate, @unchecked Sendable {
-    private let trustSelfSigned: Bool
-    private let host: String?
-    private var session: URLSession!
+///
+/// The `URLSessionDelegate` lives in a separate object with no back-reference to the transport:
+/// `URLSession` retains its delegate strongly until invalidated, so making the transport its own
+/// delegate would create a retain cycle and leak the session on every reconnect / connection test.
+public final class URLSessionTransport: HTTPTransport, Sendable {
+    private let session: URLSession
 
     public init(baseURL: URL, trustSelfSigned: Bool = false, timeout: TimeInterval = 15) {
-        self.trustSelfSigned = trustSelfSigned
-        self.host = baseURL.host()
-        super.init()
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
         config.httpCookieAcceptPolicy = .never
         config.timeoutIntervalForRequest = timeout
         config.waitsForConnectivity = false
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
+        let delegate = TrustDelegate(host: baseURL.host(), trustSelfSigned: trustSelfSigned)
+        self.session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
     }
 
     deinit { session.invalidateAndCancel() }
@@ -44,8 +44,18 @@ public final class URLSessionTransport: NSObject, HTTPTransport, URLSessionDeleg
             throw QBitError.transport(error.localizedDescription)
         }
     }
+}
 
-    public func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge) async
+private final class TrustDelegate: NSObject, URLSessionDelegate, Sendable {
+    private let host: String?
+    private let trustSelfSigned: Bool
+
+    init(host: String?, trustSelfSigned: Bool) {
+        self.host = host
+        self.trustSelfSigned = trustSelfSigned
+    }
+
+    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge) async
         -> (URLSession.AuthChallengeDisposition, URLCredential?) {
         guard trustSelfSigned,
               challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,

@@ -33,6 +33,7 @@ struct AddTorrentSheet: View {
     @AppStorage(SettingsKey.magnetChooseFiles) private var magnetChooseFiles = true
     /// Magnet flow: added → waiting for metadata → choosing files.
     @State private var magnetStage: MagnetStage?
+    @State private var finishingMagnet = false
 
     enum MagnetStage: Equatable {
         case waiting(hash: String)
@@ -385,12 +386,15 @@ extension AddTorrentSheet {
                 switch stage {
                 case .waiting(let hash):
                     Button("Remove Torrent", role: .destructive) { Task { await remove(hash) } }
+                        .disabled(busy)
                     Button("Download All Files") { Task { await finishMagnet(hash: hash, unwanted: []) } }
                         .keyboardShortcut(.defaultAction)
+                        .disabled(busy)
                 case .failed:
                     Button("Close") { dismiss() }.keyboardShortcut(.defaultAction)
                 case .choosing(let hash, _):
                     Button("Remove Torrent", role: .destructive) { Task { await remove(hash) } }
+                        .disabled(busy)
                     Button(startNow ? "Start Download" : "Done") { Task { await finishMagnet(hash: hash, unwanted: unwanted) } }
                         .keyboardShortcut(.defaultAction)
                         .buttonStyle(.borderedProminent)
@@ -409,15 +413,16 @@ extension AddTorrentSheet {
 
     fileprivate func waitForMetadata(hash: String) async {
         magnetStage = .waiting(hash: hash)
+        finishingMagnet = false
         unwanted = []
         let client = session.client
         let deadline = Date.now.addingTimeInterval(180)
         while Date.now < deadline {
-            guard case .waiting = magnetStage else { return }   // user chose "Download All"
+            guard !finishingMagnet, case .waiting = magnetStage else { return }   // user chose "Download All"
             if let list = try? await client.files(hash: hash), !list.isEmpty {
                 // Transmission starts downloading right away: hold it while the user decides.
                 if session.kind != .qBittorrent { try? await client.stop([hash]) }
-                guard case .waiting = magnetStage else { return }
+                guard !finishingMagnet, case .waiting = magnetStage else { return }
                 magnetStage = .choosing(hash: hash, files: list.map {
                     .init(index: $0.index, path: $0.name, size: $0.size, progress: 0, priority: .normal)
                 })
@@ -425,7 +430,7 @@ extension AddTorrentSheet {
             }
             try? await Task.sleep(for: .seconds(1))
         }
-        if case .waiting = magnetStage {
+        if !finishingMagnet, case .waiting = magnetStage {
             if session.kind == .qBittorrent, startNow { try? await client.start([hash]) }
             magnetStage = .failed(hash: hash)
         }
@@ -433,9 +438,9 @@ extension AddTorrentSheet {
 
     fileprivate func finishMagnet(hash: String, unwanted: Set<Int>) async {
         busy = true
+        finishingMagnet = true
+        error = nil
         defer { busy = false }
-        let leaving = magnetStage
-        magnetStage = nil
         do {
             let client = session.client
             if !unwanted.isEmpty { try await client.setFilePriority(hash: hash, fileIndexes: Array(unwanted), .doNotDownload) }
@@ -444,13 +449,15 @@ extension AddTorrentSheet {
             session.refreshNow()
             dismiss()
         } catch {
-            magnetStage = leaving
+            finishingMagnet = false
             self.error = userMessage(for: error)
         }
     }
 
     fileprivate func remove(_ hash: String) async {
-        magnetStage = nil
+        busy = true
+        finishingMagnet = true
+        defer { busy = false }
         try? await session.client.delete([hash], deleteFiles: true)
         session.refreshNow()
         dismiss()

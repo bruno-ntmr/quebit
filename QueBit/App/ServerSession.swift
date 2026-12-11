@@ -19,6 +19,8 @@ final class ServerSession: Identifiable {
     private(set) var client: any TorrentBackend
 
     private(set) var store = MainDataStore()
+    /// Monotonic counter incremented whenever `store` is replaced, used to cache derived UI state.
+    private(set) var storeVersion = 0
     private(set) var status: Status = .disconnected
     private(set) var appVersion: String?
     /// Last ~2 minutes of total speeds for the sidebar graph.
@@ -38,9 +40,8 @@ final class ServerSession: Identifiable {
     @ObservationIgnored var onSync: ((ServerSession, MainDataStore.Change) -> Void)?
 
     @ObservationIgnored private var pollTask: Task<Void, Never>?
-    @ObservationIgnored private var wakeUp: CheckedContinuation<Void, Never>?
+    @ObservationIgnored private var sleepTask: Task<Void, Never>?
     @ObservationIgnored private var failures = 0
-    @ObservationIgnored private var waitGeneration = 0
 
     @ObservationIgnored private var lastCacheSave = Date.distantPast
 
@@ -81,8 +82,8 @@ final class ServerSession: Identifiable {
     func disconnect() {
         pollTask?.cancel()
         pollTask = nil
-        wakeUp?.resume()
-        wakeUp = nil
+        sleepTask?.cancel()
+        sleepTask = nil
         status = .disconnected
         let client = self.client
         Task { await client.logout() }
@@ -95,6 +96,7 @@ final class ServerSession: Identifiable {
         self.config = config
         client = BackendFactory.make(config, password: password)
         store = MainDataStore()
+        storeVersion &+= 1
         ListCache.remove(config.id)
         appVersion = nil
         capabilities = []
@@ -108,9 +110,7 @@ final class ServerSession: Identifiable {
 
     /// Skips the current wait and syncs immediately.
     func refreshNow() {
-        guard let pending = wakeUp else { return }
-        wakeUp = nil
-        pending.resume()
+        sleepTask?.cancel()
     }
 
     private var pollInterval: Duration {
@@ -134,6 +134,7 @@ final class ServerSession: Identifiable {
                 let (next, change) = try await client.sync(store)
                 guard !Task.isCancelled else { return }
                 store = next
+                storeVersion &+= 1
                 speedHistory.append(SpeedSample(download: next.serverState.downloadSpeed, upload: next.serverState.uploadSpeed))
                 if speedHistory.count > 80 { speedHistory.removeFirst(speedHistory.count - 80) }
                 status = .connected
@@ -160,23 +161,27 @@ final class ServerSession: Identifiable {
 
     /// Waits for `duration`, or with nil until refreshNow() or disconnect().
     private func sleep(_ duration: Duration?) async {
-        waitGeneration += 1
-        let generation = waitGeneration
-        await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-            wakeUp = cont
-            guard let duration else { return }
-            Task { [weak self] in
+        guard !Task.isCancelled else { return }
+        let sleeper = Task {
+            if let duration {
                 try? await Task.sleep(for: duration)
-                self?.finishWait(generation)
+            } else {
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(3600)) }
+                    catch { return }
+                }
             }
         }
-    }
-
-    /// Resumes only the wait that started this timer, never a later one.
-    private func finishWait(_ generation: Int) {
-        guard generation == waitGeneration, let pending = wakeUp else { return }
-        wakeUp = nil
-        pending.resume()
+        sleepTask = sleeper
+        defer {
+            if sleepTask == sleeper { sleepTask = nil }
+            sleeper.cancel()
+        }
+        await withTaskCancellationHandler {
+            await sleeper.value
+        } onCancel: {
+            sleeper.cancel()
+        }
     }
 
     // MARK: Commands

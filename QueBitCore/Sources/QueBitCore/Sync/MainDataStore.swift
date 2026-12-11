@@ -10,6 +10,8 @@ public struct MainDataStore: Sendable {
     public private(set) var tags: Set<String> = []
     /// tracker URL → hashes
     public private(set) var trackers: [String: Set<String>] = [:]
+    /// Host (e.g. "tracker.opentrackr.org") → hashes; cached and rebuilt only when `trackers` changes.
+    public private(set) var hashesByTrackerHost: [String: Set<String>] = [:]
 
     private var rawTorrents: [String: JSONObject] = [:]
     private var rawServerState: JSONObject = [:]
@@ -92,6 +94,9 @@ public struct MainDataStore: Sendable {
             let removed = Set(r.torrentsRemoved)
             for (url, hashes) in trackers { trackers[url] = hashes.subtracting(removed) }
         }
+        if r.fullUpdate || !r.trackers.isEmpty || !r.trackersRemoved.isEmpty || !r.torrentsRemoved.isEmpty {
+            rebuildTrackerHosts()
+        }
 
         rid = r.rid
         return change
@@ -125,6 +130,7 @@ public struct MainDataStore: Sendable {
         self.categories = categories
         self.tags = tags
         self.trackers = trackers
+        rebuildTrackerHosts()
         rid += 1
         return change
     }
@@ -172,16 +178,16 @@ public struct MainDataStore: Sendable {
         categories = Dictionary(uniqueKeysWithValues: s.categories.map { ($0.key, TorrentCategory(name: $0.key, raw: $0.value)) })
         tags = Set(s.tags)
         trackers = s.trackers.mapValues(Set.init)
+        rebuildTrackerHosts()
     }
 
-    /// Host (e.g. "tracker.opentrackr.org") → hashes; built from all trackers of every torrent.
-    public var hashesByTrackerHost: [String: Set<String>] {
+    private mutating func rebuildTrackerHosts() {
         var result: [String: Set<String>] = [:]
-        for (url, hashes) in trackers {
+        for (url, hashes) in trackers where !hashes.isEmpty {
             let host = URL(string: url)?.host() ?? url
             result[host, default: []].formUnion(hashes)
         }
-        return result
+        hashesByTrackerHost = result
     }
 }
 

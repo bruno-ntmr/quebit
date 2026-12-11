@@ -113,9 +113,15 @@ struct FilesTab: View {
 
     private func set(_ indexes: [Int], _ priority: FilePriority) {
         let hash = torrent.hash
-        session.perform { try await $0.setFilePriority(hash: hash, fileIndexes: indexes, priority) }
-        // Optimistic: reload the list right away
-        Task { await details.refresh(.files, client: session.client) }
+        Task {
+            do {
+                try await session.run { try await $0.setFilePriority(hash: hash, fileIndexes: indexes, priority) }
+                await details.refresh(.files, client: session.client)
+            } catch is CancellationError {
+            } catch {
+                session.commandError = userMessage(for: error)
+            }
+        }
     }
 }
 

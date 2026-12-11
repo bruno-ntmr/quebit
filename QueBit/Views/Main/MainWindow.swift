@@ -66,13 +66,26 @@ struct ServerWindowContent: View {
     @State private var importingFile = false
     @State private var quickLookURL: URL?
     @State private var scrollTarget: String?
+    @State private var visibleTorrents: [Torrent]
+    @State private var visibleVersion = 0
     @AppStorage(SettingsKey.detailsPlacement) private var detailsPlacement: DetailsPlacement = .trailing
     @AppStorage("details.width") private var detailsWidth: Double = 340
     /// Bottom panel height as a share of the content height, so it keeps its proportion when the window resizes.
     @AppStorage("details.heightFraction") private var detailsHeightFraction: Double = 0.35
     @AppStorage("sidebar.width") private var sidebarWidth: Double = 230
 
-    private var visibleTorrents: [Torrent] {
+    private struct FilterKey: Equatable {
+        let storeVersion: Int
+        let filter: SidebarFilter
+        let search: String
+    }
+
+    init(session: ServerSession) {
+        self.session = session
+        _visibleTorrents = State(initialValue: Self.filterTorrents(session: session, filter: .status(.all), search: ""))
+    }
+
+    private static func filterTorrents(session: ServerSession, filter: SidebarFilter, search: String) -> [Torrent] {
         session.torrents.filtered(by: filter, search: search,
                                   trackerIndex: { if case .tracker = filter { session.store.hashesByTrackerHost } else { nil } }())
     }
@@ -90,7 +103,7 @@ struct ServerWindowContent: View {
                     if width >= 200 { sidebarWidth = width }   // ignore collapsed / animating states
                 }
         } detail: {
-            let table = TorrentTableView(session: session, torrents: rows, selection: $selection,
+            let table = TorrentTableView(session: session, torrents: rows, dataVersion: visibleVersion, selection: $selection,
                                          present: { sheet = $0 }, showInspector: { showInspector = true },
                                          quickLook: quickLookSelection, scrollTarget: $scrollTarget)
             // Details are shown only while something is selected, so the list gets the room otherwise.
@@ -156,15 +169,23 @@ struct ServerWindowContent: View {
             if let pending { handleAdd(pending); model.pendingAdd = nil }
         }
         .onAppear {
-            session.isInBackground = false
+            updateBackgroundState()
             if let pending = model.pendingAdd { handleAdd(pending); model.pendingAdd = nil }
         }
         .onDisappear { session.isInBackground = true }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in session.isInBackground = true }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didUnhideNotification)) { _ in updateBackgroundState() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didMiniaturizeNotification)) { _ in updateBackgroundState() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didDeminiaturizeNotification)) { _ in updateBackgroundState() }
         .onChange(of: selection) { _, new in
             // "Open With" needs the file found on this Mac before its menu is built.
             if new.count == 1, let hash = new.first, let t = session.store.torrents[hash] {
                 OpenWithCache.shared.prefetch(t, config: session.config)
             }
+        }
+        .onChange(of: FilterKey(storeVersion: session.storeVersion, filter: filter, search: search)) { _, key in
+            visibleTorrents = Self.filterTorrents(session: session, filter: key.filter, search: key.search)
+            visibleVersion &+= 1
         }
         .onChange(of: session.store.torrents.count) { _, _ in
             selection.formIntersection(session.store.torrents.keys)
@@ -234,16 +255,33 @@ struct ServerWindowContent: View {
         }
     }
 
+    private func updateBackgroundState() {
+        let visibleMain = !NSApp.isHidden && NSApp.windows.contains {
+            $0.frameAutosaveName == "QueBit.MainWindow" && $0.isVisible && !$0.isMiniaturized
+        }
+        // During initial onAppear the window may not have finished marking itself visible yet.
+        session.isInBackground = NSApp.isHidden || (!visibleMain && NSApp.windows.contains { $0.frameAutosaveName == "QueBit.MainWindow" && $0.isMiniaturized })
+    }
+
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
-        var handled = false
-        for provider in providers where provider.canLoadObject(ofClass: URL.self) {
-            handled = true
+        let matching = providers.filter { $0.canLoadObject(ofClass: URL.self) }
+        guard !matching.isEmpty else { return false }
+        Task { @MainActor in
+            var urls: [URL] = []
+            for provider in matching {
+                if let url = await Self.loadURL(from: provider) { urls.append(url) }
+            }
+            if !urls.isEmpty { model.open(urls: urls) }
+        }
+        return true
+    }
+
+    private static func loadURL(from provider: NSItemProvider) async -> URL? {
+        await withCheckedContinuation { cont in
             _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                guard let url else { return }
-                Task { @MainActor in model.open(urls: [url]) }
+                cont.resume(returning: url)
             }
         }
-        return handled
     }
 }
 
@@ -278,6 +316,7 @@ struct ResizeHandle: View {
     let range: ClosedRange<Double>
     var pointsPerUnit: Double = 1
     @State private var start: Double?
+    @State private var hovering = false
 
     var body: some View {
         let horizontal = axis == .horizontal
@@ -290,7 +329,12 @@ struct ResizeHandle: View {
                     .frame(width: horizontal ? 9 : nil, height: horizontal ? nil : 9)
                     .contentShape(.rect)
                     .onHover { inside in
+                        guard inside != hovering else { return }
+                        hovering = inside
                         if inside { (horizontal ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push() } else { NSCursor.pop() }
+                    }
+                    .onDisappear {
+                        if hovering { hovering = false; NSCursor.pop() }
                     }
                     .gesture(
                         DragGesture(minimumDistance: 1, coordinateSpace: .global)

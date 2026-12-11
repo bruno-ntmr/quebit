@@ -25,6 +25,7 @@ func decodeMainData(_ name: String) throws -> MainDataResponse {
         #expect(restored.serverState.downloadSpeed == 0)
         #expect(restored.categories.keys.sorted() == store.categories.keys.sorted())
         #expect(restored.tags == store.tags)
+        #expect(restored.hashesByTrackerHost == store.hashesByTrackerHost)
 
         // A full update on top of the restored list doesn't report completions.
         var next = restored

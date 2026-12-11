@@ -161,7 +161,7 @@ private struct ServerListRow: View {
     }
 }
 
-// MARK: - Editor (changes apply automatically)
+// MARK: - Editor
 
 private enum ServerTab: Hashable { case connection, files, advanced }
 
@@ -170,10 +170,26 @@ private struct ServerEditor: View {
     let serverID: UUID
 
     @State private var draft = ServerDraft()
+    @State private var initialPassword = ""
     @State private var loaded = false
     @State private var tab: ServerTab = .connection
-    @State private var saveTask: Task<Void, Never>?
     @State private var saveError: String?
+
+    private var savedConfig: ServerConfig? {
+        model.servers.first(where: { $0.id == serverID })
+    }
+
+    /// True when credentials/address/type differ from the saved server (saved explicitly to avoid
+    /// reconnecting mid-typing and triggering qBittorrent's failed-login IP ban).
+    private var hasConnectionChanges: Bool {
+        guard loaded, let saved = savedConfig else { return false }
+        let draftKind = draft.kind ?? .qBittorrent
+        return draft.normalizedURL != saved.url
+            || draft.username != saved.username
+            || draft.password != initialPassword
+            || draftKind != saved.kind
+            || draft.name.trimmingCharacters(in: .whitespaces) != saved.name
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -189,46 +205,64 @@ private struct ServerEditor: View {
 
             Form {
                 switch tab {
-                case .connection: ConnectionSection(draft: $draft, session: model.sessions[serverID])
-                case .files: FileAccessSection(draft: $draft, session: model.sessions[serverID])
-                case .advanced: AdvancedSection(draft: $draft)
+                case .connection:
+                    ConnectionSection(draft: $draft, session: model.sessions[serverID],
+                                      canSave: hasConnectionChanges && draft.isValid, onSave: saveAll)
+                case .files:
+                    FileAccessSection(draft: $draft, session: model.sessions[serverID])
+                case .advanced:
+                    AdvancedSection(draft: $draft)
                 }
                 if let saveError {
                     Text(verbatim: saveError).foregroundStyle(Color("StatusError"))
                 }
             }
             .formStyle(.grouped)
-            .scrollDisabled(true)
         }
         .onAppear(perform: load)
-        .onChange(of: draft) { _, _ in scheduleSave() }
-        .onDisappear { saveNow() }
+        .onChange(of: draft.folders) { _, _ in saveNonCredentialChanges() }
+        .onChange(of: draft.refresh) { _, _ in saveNonCredentialChanges() }
+        .onChange(of: draft.connectOnLaunch) { _, _ in saveNonCredentialChanges() }
+        .onChange(of: draft.trustSelfSigned) { _, _ in saveNonCredentialChanges() }
     }
 
     private func load() {
-        guard let config = model.servers.first(where: { $0.id == serverID }) else { return }
-        draft = ServerDraft(config, password: model.password(for: serverID))
+        guard let config = savedConfig else { return }
+        let password = model.password(for: serverID)
+        initialPassword = password
+        draft = ServerDraft(config, password: password)
         loaded = true
     }
 
-    /// Text fields change on every keystroke: save shortly after typing stops.
-    private func scheduleSave() {
-        guard loaded else { return }
-        saveTask?.cancel()
-        saveTask = Task {
-            try? await Task.sleep(for: .milliseconds(700))
-            guard !Task.isCancelled else { return }
-            saveNow()
+    /// Applies toggles and folder mappings right away without touching unsaved URL/credential edits.
+    private func saveNonCredentialChanges() {
+        guard loaded, var config = savedConfig else { return }
+        config.refreshInterval = draft.refresh > 0 ? draft.refresh : nil
+        config.connectOnLaunch = draft.connectOnLaunch
+        config.trustSelfSigned = draft.trustSelfSigned
+        config.localFolders = draft.folders.compactMap { folder in
+            guard var access = folder.access else { return nil }
+            access.remotePath = folder.remoteFolder.isEmpty ? "/" : folder.remoteFolder
+            return access
+        }
+        guard config != savedConfig else { return }
+        do {
+            try model.updateServer(config, password: initialPassword)
+            saveError = nil
+        } catch {
+            saveError = String(localized: "Could not save the server: \(error.localizedDescription)")
         }
     }
 
-    private func saveNow() {
-        saveTask?.cancel()
+    /// Saves connection details (name, type, address, username, password) and reconnects if needed.
+    private func saveAll() {
         guard loaded, let config = draft.makeConfig(id: serverID) else { return }
-        guard config != model.servers.first(where: { $0.id == serverID }) || draft.password != model.password(for: serverID)
-        else { return }
+        guard config != savedConfig || draft.password != initialPassword else { return }
         do {
             try model.updateServer(config, password: draft.password)
+            initialPassword = draft.password
+            draft.url = config.url.absoluteString
+            draft.name = config.name
             saveError = nil
         } catch {
             saveError = String(localized: "Could not save the server: \(error.localizedDescription)")
@@ -239,19 +273,45 @@ private struct ServerEditor: View {
 private struct ConnectionSection: View {
     @Binding var draft: ServerDraft
     let session: ServerSession?
+    let canSave: Bool
+    let onSave: () -> Void
     @State private var testResult: Result<String, Error>?
     @State private var testing = false
 
     var body: some View {
         Section {
-            TextField("Name", text: $draft.name, prompt: Text("Home server"))
+            LabeledContent("Name") {
+                TextField("Name", text: $draft.name, prompt: Text("Home server"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 280)
+                    .onSubmit(submitIfValid)
+            }
             Picker("Server type", selection: Binding(get: { draft.kind ?? .qBittorrent }, set: { draft.kind = $0 })) {
                 ForEach(BackendKind.allCases, id: \.self) { Text(verbatim: $0.displayName).tag($0) }
             }
-            TextField("Address", text: $draft.url, prompt: Text(verbatim: "http://nas.local:8080"))
-            TextField("Username", text: $draft.username,
-                      prompt: draft.kind == .transmission ? Text("Not required") : nil)
-            SecureField("Password", text: $draft.password)
+            LabeledContent("Address") {
+                TextField("Address", text: $draft.url, prompt: Text(verbatim: "http://nas.local:8080"))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 280)
+                    .onSubmit(submitIfValid)
+            }
+            LabeledContent("Username") {
+                TextField("Username", text: $draft.username,
+                          prompt: draft.kind == .transmission ? Text("Not required") : nil)
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 280)
+                    .onSubmit(submitIfValid)
+            }
+            LabeledContent("Password") {
+                SecureField("Password", text: $draft.password)
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 280)
+                    .onSubmit(submitIfValid)
+            }
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if draft.normalizedURL == nil {
@@ -279,9 +339,16 @@ private struct ConnectionSection: View {
                 if testing { ProgressView().controlSize(.small) }
                 Button("Test Connection") { Task { await test() } }
                     .disabled(!draft.isValid || testing)
+                Button("Save", action: onSave)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!canSave)
             }
             .font(.callout)
         }
+    }
+
+    private func submitIfValid() {
+        if canSave { onSave() }
     }
 
     @ViewBuilder private var statusView: some View {
@@ -447,6 +514,7 @@ private struct NewServerSheet: View {
                 TextField("Address", text: $draft.url, prompt: Text(verbatim: "http://nas.local:8080"))
                 TextField("Username", text: $draft.username, prompt: Text("Not required for Transmission"))
                 SecureField("Password", text: $draft.password)
+                Toggle("Trust self-signed certificate", isOn: $draft.trustSelfSigned)
             }
             .formStyle(.columns)
             .onAppear { draft.username = "" }
@@ -472,6 +540,7 @@ private struct NewServerSheet: View {
     private func add() async {
         guard let url = draft.normalizedURL else { return }
         testing = true
+        error = nil
         defer { testing = false }
         do {
             if draft.kind == nil {

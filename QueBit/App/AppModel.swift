@@ -146,9 +146,9 @@ final class AppModel {
         if !Demo.isOn { keychain.deletePassword(for: id) }
         try persist()
         if selectedServerID == id { selectedServerID = servers.first?.id }
+        DockProgress.update(Array(sessions.values))
     }
 
-    /// Logs in with the given values without saving anything. Returns "v5.0.0 · WebAPI 2.11.2".
     /// Logs in with the given values without saving anything. Returns e.g. "qBittorrent 5.0.0".
     static func testConnection(kind: BackendKind, url: URL, username: String, password: String, trustSelfSigned: Bool) async throws -> String {
         var config = ServerConfig(name: "", url: url, username: username, trustSelfSigned: trustSelfSigned)
@@ -181,7 +181,13 @@ final class AppModel {
             else if url.isFileURL, url.pathExtension.lowercased() == "torrent" { files.append(url) }
         }
         guard !links.isEmpty || !files.isEmpty else { return }
-        pendingAdd = PendingAdd(links: links, files: files)
+        if var existing = pendingAdd {
+            existing.links.append(contentsOf: links)
+            existing.files.append(contentsOf: files)
+            pendingAdd = existing
+        } else {
+            pendingAdd = PendingAdd(links: links, files: files)
+        }
     }
 }
 
@@ -206,8 +212,10 @@ enum TorrentColumns {
         .init(id: "dlspeed", title: "Down Speed", hiddenByDefault: false),
         .init(id: "upspeed", title: "Up Speed", hiddenByDefault: false),
         .init(id: "eta", title: "ETA", hiddenByDefault: false),
+        .init(id: "downloaded", title: "Downloaded", hiddenByDefault: true),
         .init(id: "seeds", title: "Seeds", hiddenByDefault: false),
         .init(id: "peers", title: "Peers", hiddenByDefault: false),
+        .init(id: "uploaded", title: "Uploaded", hiddenByDefault: false),
         .init(id: "ratio", title: "Ratio", hiddenByDefault: false),
         .init(id: "category", title: "Category", hiddenByDefault: false),
         .init(id: "tags", title: "Tags", hiddenByDefault: true),

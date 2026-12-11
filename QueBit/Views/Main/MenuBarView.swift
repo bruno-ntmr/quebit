@@ -11,7 +11,8 @@ struct MenuBarLabel: View {
             Text("↓\(Fmt.speed(s.downloadSpeed, showZero: true)) ↑\(Fmt.speed(s.uploadSpeed, showZero: true))")
                 .monospacedDigit()
         } else {
-            Image(systemName: "arrow.up.arrow.down.circle")
+            Image("MenuBarIcon")
+                .accessibilityLabel("QueBit")
         }
     }
 }

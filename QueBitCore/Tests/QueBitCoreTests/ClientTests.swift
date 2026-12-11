@@ -164,6 +164,30 @@ extension URLRequest {
         #expect(stub.paths.last == "/qbt/api/v2/app/version")
         #expect(stub.requests.last?.value(forHTTPHeaderField: "Referer") == "https://example.org")
     }
+
+    @Test func bypassAuthWithoutCookieLogsInOnce() async throws {
+        let stub = StubTransport { req in
+            switch req.url!.path() {
+            case "/api/v2/auth/login": .init(status: 200, body: "Ok.")
+            case "/api/v2/app/version": .init(status: 200, body: "v5.0.0")
+            default: .init(status: 404, body: "")
+            }
+        }
+        let client = QBitClient(baseURL: base, username: "", password: "", transport: stub)
+        #expect(try await client.appVersion() == "v5.0.0")
+        #expect(try await client.appVersion() == "v5.0.0")
+        #expect(stub.paths == ["/api/v2/auth/login", "/api/v2/app/version", "/api/v2/app/version"])
+    }
+
+    @Test func urlSessionTransportDeallocatesWithoutRetainCycle() {
+        weak var weakTransport: URLSessionTransport?
+        do {
+            let transport = URLSessionTransport(baseURL: base, trustSelfSigned: true)
+            weakTransport = transport
+            #expect(weakTransport != nil)
+        }
+        #expect(weakTransport == nil)
+    }
 }
 
 @Suite struct MiscTests {

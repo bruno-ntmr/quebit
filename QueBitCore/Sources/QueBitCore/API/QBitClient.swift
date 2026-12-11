@@ -13,6 +13,7 @@ public actor QBitClient: TorrentBackend {
     private let transport: HTTPTransport
 
     private var sessionCookie: String?
+    private var authenticated = false
     private var loginTask: Task<Void, Error>?
     private var cachedAPIVersion: APIVersion?
 
@@ -45,10 +46,12 @@ public actor QBitClient: TorrentBackend {
         let body = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         if body.hasPrefix("Fails") { throw QBitError.invalidCredentials }
         sessionCookie = Self.sessionCookie(from: response)
+        authenticated = true
         // No cookie + "Ok." happens when auth is bypassed for the client's subnet: fine.
     }
 
     public func logout() async {
+        authenticated = false
         guard sessionCookie != nil else { return }
         _ = try? await send("auth/logout", method: "POST", retryOnForbidden: false)
         sessionCookie = nil
@@ -316,11 +319,12 @@ public actor QBitClient: TorrentBackend {
         retryOnForbidden: Bool = true,
         configure: (inout URLRequest) -> Void = { _ in }
     ) async throws -> Data {
-        if sessionCookie == nil, retryOnForbidden { try await login() }
+        if !authenticated, retryOnForbidden { try await login() }
         var request = try makeRequest(path, method: method, query: query)
         configure(&request)
         var (data, response) = try await transport.send(request)
         if response.statusCode == 403, retryOnForbidden {
+            authenticated = false
             sessionCookie = nil
             try await login()
             request = try makeRequest(path, method: method, query: query)

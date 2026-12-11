@@ -1,6 +1,7 @@
 #!/usr/bin/env swift
-// Renders the QueBit app icon (magnet + download arrow) into QueBit/Assets.xcassets/AppIcon.appiconset.
-// Coordinates follow design/icon-magnet.svg (1024×1024, y grows downward).
+// Renders the QueBit app icon (magnet + download arrow) into QueBit/Assets.xcassets/AppIcon.appiconset
+// and the macOS menu bar template icon into QueBit/Assets.xcassets/MenuBarIcon.imageset.
+// Coordinates follow design/icon-magnet.svg (1024×1024) and design/menubar-magnet.svg (18×18, y down).
 //   swift scripts/make_icon.swift
 import AppKit
 import CoreGraphics
@@ -87,12 +88,67 @@ func render() -> CGImage {
     return ctx.makeImage()!
 }
 
+func renderMenuBar(scale: Int) -> CGImage {
+    let px = 18 * scale
+    let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    ctx.setAllowsAntialiasing(true)
+    ctx.setShouldAntialias(true)
+    // SVG-style 18×18 coordinate space: origin top-left, y down.
+    ctx.translateBy(x: 0, y: CGFloat(px))
+    ctx.scaleBy(x: CGFloat(scale), y: -CGFloat(scale))
+
+    let ink = color(0x000000)
+
+    // Horseshoe body
+    let body = CGMutablePath()
+    body.move(to: CGPoint(x: 4, y: 12))
+    body.addLine(to: CGPoint(x: 4, y: 8))
+    body.addArc(center: CGPoint(x: 9, y: 8), radius: 5, startAngle: .pi, endAngle: 0, clockwise: false)
+    body.addLine(to: CGPoint(x: 14, y: 12))
+    ctx.addPath(body)
+    ctx.setStrokeColor(ink)
+    ctx.setLineWidth(3)
+    ctx.setLineCap(.butt)
+    ctx.strokePath()
+
+    // Magnet pole tips (separated by 1.5 pt gap so the silhouette reads as a magnet in monochrome)
+    ctx.setFillColor(ink)
+    for x in [2.5, 12.5] {
+        let pole = CGPath(roundedRect: CGRect(x: x, y: 13.5, width: 3, height: 3),
+                          cornerWidth: 0.35, cornerHeight: 0.35, transform: nil)
+        ctx.addPath(pole)
+        ctx.fillPath()
+    }
+
+    // Download arrow
+    let arrow = CGMutablePath()
+    arrow.move(to: CGPoint(x: 9, y: 8.75))
+    arrow.addLine(to: CGPoint(x: 9, y: 15.25))
+    arrow.move(to: CGPoint(x: 7, y: 13.15))
+    arrow.addLine(to: CGPoint(x: 9, y: 15.35))
+    arrow.addLine(to: CGPoint(x: 11, y: 13.15))
+    ctx.addPath(arrow)
+    ctx.setStrokeColor(ink)
+    ctx.setLineWidth(1.75)
+    ctx.setLineCap(.round)
+    ctx.setLineJoin(.round)
+    ctx.strokePath()
+
+    return ctx.makeImage()!
+}
+
 func write(_ image: CGImage, pixels: Int, to url: URL) {
     let ctx = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: space,
                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     ctx.interpolationQuality = .high
     ctx.draw(image, in: CGRect(x: 0, y: 0, width: pixels, height: pixels))
     let rep = NSBitmapImageRep(cgImage: ctx.makeImage()!)
+    try! rep.representation(using: .png, properties: [:])!.write(to: url)
+}
+
+func writeExact(_ image: CGImage, to url: URL) {
+    let rep = NSBitmapImageRep(cgImage: image)
     try! rep.representation(using: .png, properties: [:])!.write(to: url)
 }
 
@@ -113,3 +169,20 @@ let json = try! JSONSerialization.data(withJSONObject: contents, options: [.pret
 try! json.write(to: iconset.appending(path: "Contents.json"))
 write(image, pixels: 1024, to: root.appending(path: "design/icon-1024.png"))
 print("icon written to \(iconset.path)")
+
+let menuBarSet = root.appending(path: "QueBit/Assets.xcassets/MenuBarIcon.imageset")
+try! FileManager.default.createDirectory(at: menuBarSet, withIntermediateDirectories: true)
+var menuBarEntries: [[String: String]] = []
+for scale in [1, 2] {
+    let name = "menubar_18x18\(scale == 2 ? "@2x" : "").png"
+    writeExact(renderMenuBar(scale: scale), to: menuBarSet.appending(path: name))
+    menuBarEntries.append(["idiom": "mac", "scale": "\(scale)x", "filename": name])
+}
+let menuBarContents: [String: Any] = [
+    "images": menuBarEntries,
+    "info": ["author": "xcode", "version": 1],
+    "properties": ["template-rendering-intent": "template"],
+]
+let menuBarJson = try! JSONSerialization.data(withJSONObject: menuBarContents, options: [.prettyPrinted, .sortedKeys])
+try! menuBarJson.write(to: menuBarSet.appending(path: "Contents.json"))
+print("menu bar icon written to \(menuBarSet.path)")

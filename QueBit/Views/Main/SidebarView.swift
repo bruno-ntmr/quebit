@@ -10,11 +10,17 @@ struct SidebarView: View {
     @AppStorage("sidebar.expanded.trackers") private var trackersExpanded = false
     /// Filters a long tracker list; the selected tracker always stays visible.
     @State private var trackerQuery = ""
+    @State private var counts: SidebarCounts
     /// The filter field appears from this many trackers on (same as Windows).
     private static let trackerSearchThreshold = 6
 
+    init(session: ServerSession, filter: Binding<SidebarFilter>) {
+        self.session = session
+        _filter = filter
+        _counts = State(initialValue: SidebarCounts(session: session))
+    }
+
     var body: some View {
-        let counts = SidebarCounts(session: session)
         List(selection: Binding(get: { filter }, set: { if let v = $0 { filter = v } })) {
             ServerCard(session: session)
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 10, trailing: 0))
@@ -65,6 +71,9 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .onChange(of: session.storeVersion) { _, _ in
+            counts = SidebarCounts(session: session)
+        }
     }
 
     private func visibleTrackers(_ hosts: [String]) -> [String] {
