@@ -232,6 +232,8 @@ RU = {
     "Dates in the list": "Даты в списке",
     "Filter trackers": "Фильтр трекеров", "Clear": "Очистить",
     "Add Folder": "Добавить папку",
+    "Seeding limits": "Лимиты раздачи", "Custom": "Свои",
+    "Seeding time": "Время раздачи", "Inactive time": "Без активности", "min": "мин",
     "Lets QueBit open downloaded files and show them in Finder. Add a pair for each place the server downloads to. A network disk is connected automatically when its password is saved in Finder.":
         "QueBit сможет открывать загруженные файлы и показывать их в Finder. Добавьте пару для каждого места, куда сервер скачивает. Сетевой диск подключится сам, если его пароль сохранён в Finder.",
 }

@@ -417,15 +417,41 @@ public actor TransmissionClient: TorrentBackend {
         var common: JSONObject = ["paused": .bool(request.startStopped)]
         if let path = request.savePath, !path.isEmpty { common["download-dir"] = .string(path) }
         if !request.tags.isEmpty, rpcVersion >= 17 { common["labels"] = .array(request.tags.map { .string($0) }) }
+        var shareArgs: JSONObject = [:]
+        switch request.ratioLimit {
+        case .serverDefault: break
+        case .unlimited: shareArgs["seedRatioMode"] = .number(2)
+        case .custom(let v):
+            shareArgs["seedRatioMode"] = .number(1)
+            shareArgs["seedRatioLimit"] = .number(max(0, v))
+        }
+        switch request.inactiveSeedingTimeLimit {
+        case .serverDefault: break
+        case .unlimited: shareArgs["seedIdleMode"] = .number(2)
+        case .custom(let m):
+            shareArgs["seedIdleMode"] = .number(1)
+            shareArgs["seedIdleLimit"] = .number(Double(max(0, m)))
+        }
+        var addedHashes: [String] = []
         for url in request.urls {
             var args = common
             args["filename"] = .string(url)
-            try await call("torrent-add", args)
+            let reply = try await call("torrent-add", args)
+            if let hash = (reply["torrent-added"] ?? reply["torrent-duplicate"])?.object?["hashString"]?.string {
+                addedHashes.append(hash)
+            }
         }
         for file in request.files {
             var args = common
             args["metainfo"] = .string(file.data.base64EncodedString())
-            try await call("torrent-add", args)
+            let reply = try await call("torrent-add", args)
+            if let hash = (reply["torrent-added"] ?? reply["torrent-duplicate"])?.object?["hashString"]?.string {
+                addedHashes.append(hash)
+            }
+        }
+        if !shareArgs.isEmpty, !addedHashes.isEmpty {
+            shareArgs["ids"] = ids(addedHashes)
+            try await call("torrent-set", shareArgs)
         }
     }
 

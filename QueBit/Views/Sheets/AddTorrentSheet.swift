@@ -23,6 +23,13 @@ struct AddTorrentSheet: View {
     @State private var skipChecking = false
     @State private var topOfQueue = false
     @State private var layout: ContentLayout = .original
+    @State private var seedingMode: SeedingLimitMode = .serverDefault
+    @State private var limitRatio = true
+    @State private var ratioValue: Double = 2
+    @State private var limitSeedingTime = false
+    @State private var seedingTimeMinutes: Int = 1440
+    @State private var limitInactiveTime = false
+    @State private var inactiveTimeMinutes: Int = 60
     @State private var unwanted = Set<Int>()
     @State private var busy = false
     @State private var error: String?
@@ -34,6 +41,8 @@ struct AddTorrentSheet: View {
     /// Magnet flow: added → waiting for metadata → choosing files.
     @State private var magnetStage: MagnetStage?
     @State private var finishingMagnet = false
+
+    enum SeedingLimitMode: Hashable { case serverDefault, unlimited, custom }
 
     enum MagnetStage: Equatable {
         case waiting(hash: String)
@@ -70,9 +79,12 @@ struct AddTorrentSheet: View {
     private var form: some View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 0) {
-                optionsColumn
-                    .frame(width: 340)
-                    .padding(20)
+                ScrollView {
+                    optionsColumn
+                        .padding(20)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(width: 356)
                 Divider()
                 contentColumn
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -208,7 +220,69 @@ struct AddTorrentSheet: View {
             }
             .toggleStyle(.checkbox)
             .fixedSize(horizontal: false, vertical: true)
+
+            Divider()
+
+            seedingLimitsSection
             Spacer(minLength: 0)
+        }
+    }
+
+    private var seedingLimitsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Seeding limits").foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                Picker("Seeding limits", selection: $seedingMode) {
+                    Text("Server default").tag(SeedingLimitMode.serverDefault)
+                    Text("Unlimited").tag(SeedingLimitMode.unlimited)
+                    Text("Custom").tag(SeedingLimitMode.custom)
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            if seedingMode == .custom {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Toggle("Ratio", isOn: $limitRatio)
+                        Spacer(minLength: 4)
+                        TextField("Ratio", value: $ratioValue, format: .number.precision(.fractionLength(0...2)))
+                            .textFieldStyle(.roundedBorder)
+                            .labelsHidden()
+                            .frame(width: 68)
+                            .multilineTextAlignment(.trailing)
+                            .disabled(!limitRatio)
+                            .opacity(limitRatio ? 1 : 0.4)
+                    }
+                    if session.kind == .qBittorrent {
+                        HStack(spacing: 6) {
+                            Toggle("Seeding time", isOn: $limitSeedingTime)
+                            Spacer(minLength: 4)
+                            TextField("Minutes", value: $seedingTimeMinutes, format: .number.grouping(.never))
+                                .textFieldStyle(.roundedBorder)
+                                .labelsHidden()
+                                .frame(width: 68)
+                                .multilineTextAlignment(.trailing)
+                                .disabled(!limitSeedingTime)
+                                .opacity(limitSeedingTime ? 1 : 0.4)
+                            Text("min").font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                    HStack(spacing: 6) {
+                        Toggle("Inactive time", isOn: $limitInactiveTime)
+                        Spacer(minLength: 4)
+                        TextField("Minutes", value: $inactiveTimeMinutes, format: .number.grouping(.never))
+                            .textFieldStyle(.roundedBorder)
+                            .labelsHidden()
+                            .frame(width: 68)
+                            .multilineTextAlignment(.trailing)
+                            .disabled(!limitInactiveTime)
+                            .opacity(limitInactiveTime ? 1 : 0.4)
+                        Text("min").font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                .toggleStyle(.checkbox)
+            }
         }
     }
 
@@ -313,6 +387,18 @@ struct AddTorrentSheet: View {
         request.skipChecking = skipChecking
         request.addToTopOfQueue = topOfQueue
         request.contentLayout = layout
+        switch seedingMode {
+        case .serverDefault:
+            break
+        case .unlimited:
+            request.ratioLimit = .unlimited
+            request.seedingTimeLimit = .unlimited
+            request.inactiveSeedingTimeLimit = .unlimited
+        case .custom:
+            request.ratioLimit = limitRatio ? .custom(max(0, ratioValue)) : .unlimited
+            request.seedingTimeLimit = limitSeedingTime ? .custom(max(0, seedingTimeMinutes)) : .unlimited
+            request.inactiveSeedingTimeLimit = limitInactiveTime ? .custom(max(0, inactiveTimeMinutes)) : .unlimited
+        }
         // Deselecting files needs the torrent to exist first: add stopped, set priorities, then start.
         let needsFileSelection = single != nil && !unwanted.isEmpty
         request.startStopped = !startNow || needsFileSelection

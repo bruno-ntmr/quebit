@@ -109,6 +109,28 @@ import Testing
         #expect(body["arguments"]?.object?["labels"] == .array([.string("new"), .string("old")]))
     }
 
+    @Test func addTorrentAppliesShareLimits() async throws {
+        let stub = server { method, _ in
+            if method == "torrent-add" {
+                return #"{"result":"success","arguments":{"torrent-added":{"id":1,"hashString":"abc123","name":"t"}}}"#
+            }
+            return #"{"result":"success","arguments":{}}"#
+        }
+        let client = TransmissionClient(baseURL: base, username: "", password: "", transport: stub)
+        var add = AddTorrentRequest(urls: ["magnet:?xt=urn:btih:abc123"])
+        add.ratioLimit = .custom(3.0)
+        add.inactiveSeedingTimeLimit = .unlimited
+        try await client.add(add)
+
+        let body = try JSONDecoder().decode(JSONValue.self, from: stub.requests.last!.httpBody!).object!
+        #expect(body["method"]?.string == "torrent-set")
+        let args = try #require(body["arguments"]?.object)
+        #expect(args["ids"] == .array([.string("abc123")]))
+        #expect(args["seedRatioMode"] == .number(1))
+        #expect(args["seedRatioLimit"] == .number(3.0))
+        #expect(args["seedIdleMode"] == .number(2))
+    }
+
     @Test func preferencesMapping() {
         let session: JSONObject = [
             "download-dir": .string("/downloads/complete"), "start-added-torrents": .bool(true),

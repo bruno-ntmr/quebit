@@ -6,6 +6,16 @@ public enum ContentLayout: String, Sendable, Hashable, CaseIterable, Codable {
     case noSubfolder = "NoSubfolder"
 }
 
+/// Per-torrent seeding limit override when adding a torrent (share ratio, seeding time, or inactive seeding time).
+public enum ShareLimit<Value: Sendable & Hashable>: Sendable, Hashable {
+    /// Inherit the server's global setting.
+    case serverDefault
+    /// Never stop for this criterion (qBittorrent `-1`, Transmission mode `2`).
+    case unlimited
+    /// Stop once this value is reached (qBittorrent `>= 0`, Transmission mode `1`).
+    case custom(Value)
+}
+
 /// Parameters for `torrents/add`.
 public struct AddTorrentRequest: Sendable {
     public struct TorrentFileUpload: Sendable {
@@ -30,6 +40,12 @@ public struct AddTorrentRequest: Sendable {
     public var rename: String?
     /// qBittorrent ≥ 4.6: "MetadataReceived" / "FilesChecked" — the torrent stops by itself then.
     public var stopCondition: String?
+    /// Share ratio after which seeding stops.
+    public var ratioLimit: ShareLimit<Double> = .serverDefault
+    /// Total seeding time limit in minutes (qBittorrent).
+    public var seedingTimeLimit: ShareLimit<Int> = .serverDefault
+    /// Inactive seeding time limit in minutes.
+    public var inactiveSeedingTimeLimit: ShareLimit<Int> = .serverDefault
 
     public init(urls: [String] = [], files: [TorrentFileUpload] = []) {
         self.urls = urls
@@ -52,6 +68,21 @@ public struct AddTorrentRequest: Sendable {
         if addToTopOfQueue { f.append(("addToTopOfQueue", "true")) }
         if let rename, !rename.isEmpty { f.append(("rename", rename)) }
         if let stopCondition { f.append(("stopCondition", stopCondition)) }
+        switch ratioLimit {
+        case .serverDefault: break
+        case .unlimited: f.append(("ratioLimit", "-1"))
+        case .custom(let v): f.append(("ratioLimit", String(max(0, v))))
+        }
+        switch seedingTimeLimit {
+        case .serverDefault: break
+        case .unlimited: f.append(("seedingTimeLimit", "-1"))
+        case .custom(let m): f.append(("seedingTimeLimit", String(max(0, m))))
+        }
+        switch inactiveSeedingTimeLimit {
+        case .serverDefault: break
+        case .unlimited: f.append(("inactiveSeedingTimeLimit", "-1"))
+        case .custom(let m): f.append(("inactiveSeedingTimeLimit", String(max(0, m))))
+        }
         return f
     }
 }

@@ -1300,6 +1300,16 @@
         }
       }
     },
+    "Custom": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свои"
+          }
+        }
+      }
+    },
     "DHT (decentralized network)": {
       "localizations": {
         "ru": {
@@ -2190,6 +2200,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Неактивные"
+          }
+        }
+      }
+    },
+    "Inactive time": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без активности"
           }
         }
       }
@@ -3479,6 +3499,26 @@
         }
       }
     },
+    "Seeding limits": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимиты раздачи"
+          }
+        }
+      }
+    },
+    "Seeding time": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Время раздачи"
+          }
+        }
+      }
+    },
     "Seeds": {
       "localizations": {
         "ru": {
@@ -4751,6 +4791,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Остановленные"
+          }
+        }
+      }
+    },
+    "min": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "мин"
           }
         }
       }

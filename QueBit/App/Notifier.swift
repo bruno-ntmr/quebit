@@ -88,7 +88,12 @@ enum DockProgress {
     static func update(_ sessions: [ServerSession]) {
         let tile = NSApp.dockTile
         guard UserDefaults.standard.object(forKey: SettingsKey.dockProgress) as? Bool ?? true else {
-            if view != nil { view = nil; tile.contentView = nil; tile.badgeLabel = nil; tile.display() }
+            if view != nil || tile.badgeLabel != nil {
+                view = nil
+                tile.contentView = nil
+                tile.badgeLabel = nil
+                tile.display()
+            }
             return
         }
         let downloading = sessions.flatMap { $0.torrents.filter { $0.state.isActivelyDownloading || $0.state == .metaDL } }
@@ -98,6 +103,16 @@ enum DockProgress {
         // Rounded to 0.5 %: the bar is ~90 px wide, so finer steps only redraw the Dock tile for nothing.
         let fraction: Double? = downloading.isEmpty || total == 0 ? nil : (done / Double(total) * 200).rounded() / 200
 
+        // Only replace `dockTile.contentView` while a progress bar is actually shown: when idle,
+        // `contentView = nil` lets macOS render the native icon (full Liquid Glass framing & scale).
+        guard let fraction else {
+            if view != nil {
+                view = nil
+                tile.contentView = nil
+                tile.display()
+            }
+            return
+        }
         if view == nil {
             let v = DockProgressView(frame: NSRect(origin: .zero, size: tile.size))
             view = v

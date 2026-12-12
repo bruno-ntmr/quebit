@@ -147,6 +147,22 @@ extension URLRequest {
         #expect(body.contains("name=\"stopped\"\r\n\r\ntrue\r\n"))
         #expect(body.contains("name=\"tags\"\r\n\r\niso,4k\r\n"))
         #expect(body.contains("filename=\"a.torrent\"\r\nContent-Type: application/x-bittorrent"))
+        #expect(!body.contains("ratioLimit"), "serverDefault omits share limit fields")
+    }
+
+    @Test func addTorrentWithShareLimits() async throws {
+        let stub = StubTransport { _ in .init(status: 200, body: "Ok.") }
+        let client = QBitClient(baseURL: base, username: "u", password: "p", transport: stub)
+        var add = AddTorrentRequest(urls: ["magnet:?xt=urn:btih:abc"])
+        add.ratioLimit = .custom(2.5)
+        add.seedingTimeLimit = .unlimited
+        add.inactiveSeedingTimeLimit = .custom(60)
+        try await client.add(add)
+
+        let body = String(decoding: stub.requests.last?.httpBody ?? Data(), as: UTF8.self)
+        #expect(body.contains("name=\"ratioLimit\"\r\n\r\n2.5\r\n"))
+        #expect(body.contains("name=\"seedingTimeLimit\"\r\n\r\n-1\r\n"))
+        #expect(body.contains("name=\"inactiveSeedingTimeLimit\"\r\n\r\n60\r\n"))
     }
 
     @Test func filePriorityJoinsIndexes() async throws {

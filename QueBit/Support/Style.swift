@@ -127,14 +127,14 @@ struct ActiveProgressBar: View {
     var body: some View {
         let f = min(max(fraction, 0), 1)
         GeometryReader { geo in
-            let filled = geo.size.width * f
+            let filled = max(geo.size.width * f, geo.size.height)
             ZStack(alignment: .leading) {
                 Capsule().fill(.quaternary)
                 Capsule()
                     .fill(LinearGradient(colors: [Color.systemAccent.opacity(0.85), Color.systemAccent],
                                          startPoint: .leading, endPoint: .trailing))
                     .overlay(MovingStripes().clipShape(.capsule))
-                    .frame(width: max(filled, geo.size.height))
+                    .frame(width: filled)
                 label(filled: filled)
             }
         }
@@ -142,12 +142,14 @@ struct ActiveProgressBar: View {
     }
 
     private func label(filled: CGFloat) -> some View {
-        let text = Text(Fmt.percent(fraction)).font(.system(size: 10, weight: .bold, design: .rounded)).monospacedDigit()
+        let text = Text(Fmt.percent(fraction))
+            .font(.system(size: 10, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .frame(maxWidth: .infinity)
         return ZStack {
             text.foregroundStyle(.secondary)
             text.foregroundStyle(.white).mask(alignment: .leading) { Rectangle().frame(width: filled) }
         }
-        .frame(maxWidth: .infinity)
     }
 }
 

@@ -5,6 +5,7 @@
 //   swift scripts/make_icon.swift
 import AppKit
 import CoreGraphics
+import SwiftUI
 
 let size = 1024
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -25,9 +26,9 @@ func render() -> CGImage {
     ctx.translateBy(x: 0, y: CGFloat(size))
     ctx.scaleBy(x: 1, y: -1)
 
-    // Background squircle with drop shadow
-    let squircle = CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824),
-                          cornerWidth: 190, cornerHeight: 190, transform: nil)
+    // Background squircle (Apple continuous superellipse, 824×824 on a 1024×1024 grid) with drop shadow
+    let squircleRect = CGRect(x: 100, y: 100, width: 824, height: 824)
+    let squircle = RoundedRectangle(cornerRadius: 185.4, style: .continuous).path(in: squircleRect).cgPath
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: -18), blur: 44, color: color(0x000000, 0.45))
     ctx.addPath(squircle)
@@ -39,13 +40,10 @@ func render() -> CGImage {
     ctx.addPath(squircle)
     ctx.clip()
     ctx.drawLinearGradient(gradient(0x2A2F3A, 0x0E1117), start: CGPoint(x: 0, y: 100), end: CGPoint(x: 0, y: 924), options: [])
-    ctx.restoreGState()
-
-    // Subtle top highlight
-    ctx.saveGState()
+    // Subtle inner rim so dark edges stay crisp against a dark Dock
     ctx.addPath(squircle)
-    ctx.setStrokeColor(color(0xFFFFFF, 0.08))
-    ctx.setLineWidth(3)
+    ctx.setStrokeColor(color(0xFFFFFF, 0.14))
+    ctx.setLineWidth(6)
     ctx.strokePath()
     ctx.restoreGState()
 
