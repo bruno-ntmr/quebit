@@ -119,6 +119,30 @@ public class TransmissionTests
     }
 
     [Fact]
+    public async Task AddTorrentAppliesShareLimits()
+    {
+        var stub = Server((method, _) => method == "torrent-add"
+            ? """{"result":"success","arguments":{"torrent-added":{"id":1,"hashString":"abc123","name":"t"}}}"""
+            : """{"result":"success","arguments":{}}""");
+        var client = new TransmissionClient(Base, "", "", stub);
+        var add = new AddTorrentRequest
+        {
+            Urls = ["magnet:?xt=urn:btih:abc123"],
+            RatioLimit = ShareLimit<double>.Custom(3.0),
+            InactiveSeedingTimeLimit = ShareLimit<int>.Unlimited,
+        };
+        await client.AddAsync(add);
+
+        var body = stub.Requests[^1].JsonBody();
+        Assert.Equal("torrent-set", body.Get("method")?.AsString);
+        var args = body.Get("arguments")!.AsObject!;
+        Assert.Equal(JsonValue.Of(["abc123"]), args["ids"]);
+        Assert.Equal(1, args["seedRatioMode"].AsInt);
+        Assert.Equal(3.0, args["seedRatioLimit"].AsDouble);
+        Assert.Equal(2, args["seedIdleMode"].AsInt);
+    }
+
+    [Fact]
     public async Task SyncMapsWholeListIntoStore()
     {
         var stub = Server((method, _) => method switch

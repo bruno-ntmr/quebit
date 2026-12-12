@@ -160,6 +160,53 @@
                               Visibility="{Binding HasQueue, Converter={StaticResource BoolToVisibility}}" />
                 </WrapPanel>
 
+                <!-- Seeding limits -->
+                <DockPanel Margin="0,12,0,0">
+                    <ComboBox DockPanel.Dock="Right" Width="200" ItemsSource="{Binding SeedingModes}"
+                              DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding SeedingMode}" />
+                    <TextBlock Text="{l:T 'Seeding limits'}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <Border Margin="0,8,0,0" Padding="14,10" CornerRadius="6" BorderThickness="1"
+                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                        Visibility="{Binding IsCustomSeeding, Converter={StaticResource BoolToVisibility}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="96" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <CheckBox Grid.Row="0" Grid.Column="0" Content="{l:T Ratio}" IsChecked="{Binding LimitRatio}" VerticalAlignment="Center" />
+                        <ui:TextBox Grid.Row="0" Grid.Column="1" Text="{Binding RatioText, UpdateSourceTrigger=PropertyChanged}"
+                                    ClearButtonEnabled="False" HorizontalContentAlignment="Right" IsEnabled="{Binding LimitRatio}" />
+
+                        <CheckBox Grid.Row="1" Grid.Column="0" Content="{l:T 'Seeding time'}" IsChecked="{Binding LimitSeedingTime}"
+                                  VerticalAlignment="Center" Margin="0,8,0,0"
+                                  Visibility="{Binding IsQBittorrent, Converter={StaticResource BoolToVisibility}}" />
+                        <ui:TextBox Grid.Row="1" Grid.Column="1" Text="{Binding SeedingTimeText, UpdateSourceTrigger=PropertyChanged}"
+                                    ClearButtonEnabled="False" HorizontalContentAlignment="Right" IsEnabled="{Binding LimitSeedingTime}"
+                                    Margin="0,8,0,0"
+                                    Visibility="{Binding IsQBittorrent, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Grid.Row="1" Grid.Column="2" Text="{l:T min}" VerticalAlignment="Center" Margin="8,8,0,0"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Visibility="{Binding IsQBittorrent, Converter={StaticResource BoolToVisibility}}" />
+
+                        <CheckBox Grid.Row="2" Grid.Column="0" Content="{l:T 'Inactive time'}" IsChecked="{Binding LimitInactiveTime}"
+                                  VerticalAlignment="Center" Margin="0,8,0,0" />
+                        <ui:TextBox Grid.Row="2" Grid.Column="1" Text="{Binding InactiveTimeText, UpdateSourceTrigger=PropertyChanged}"
+                                    ClearButtonEnabled="False" HorizontalContentAlignment="Right" IsEnabled="{Binding LimitInactiveTime}"
+                                    Margin="0,8,0,0" />
+                        <TextBlock Grid.Row="2" Grid.Column="2" Text="{l:T min}" VerticalAlignment="Center" Margin="8,8,0,0"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                </Border>
+
                 <!-- Files of a single torrent -->
                 <StackPanel Visibility="{Binding ShowFiles, Converter={StaticResource BoolToVisibility}}">
                     <DockPanel Margin="0,10,0,6">

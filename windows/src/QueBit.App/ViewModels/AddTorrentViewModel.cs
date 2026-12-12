@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using QueBit.App.Support;
 using QueBit.Core;
@@ -31,6 +32,8 @@ public sealed class FileChoice(int index, string path, long size, Action changed
 }
 
 public enum AddStage { Form, WaitingForMetadata, ChoosingFiles, MetadataTimeout }
+
+public enum SeedingLimitMode { ServerDefault, Unlimited, Custom }
 
 /// <summary>
 /// "Add torrents": where to save, category, tags, options, and which files. For a single magnet link the torrent is
@@ -65,6 +68,7 @@ public sealed class AddTorrentViewModel : Observable
     public bool HasSkipCheck => Caps.HasFlag(BackendCapabilities.SkipHashCheck);
     public bool HasQueue => Caps.HasFlag(BackendCapabilities.Queue);
     public bool CanBrowseServer => Caps.HasFlag(BackendCapabilities.RemoteFolderBrowser);
+    public bool IsQBittorrent => _session.Backend.Kind == BackendKind.QBittorrent;
     public string ServerName => _session.Name;
 
     public ObservableCollection<TorrentSource> Sources { get; } = [];
@@ -159,6 +163,35 @@ public sealed class AddTorrentViewModel : Observable
     public bool FirstLast { get; set; }
     public bool SkipChecking { get; set; }
     public bool TopOfQueue { get; set; }
+
+    public IReadOnlyList<KeyValuePair<SeedingLimitMode, string>> SeedingModes { get; } =
+    [
+        new(SeedingLimitMode.ServerDefault, L.T("Server default")),
+        new(SeedingLimitMode.Unlimited, L.T("Unlimited")),
+        new(SeedingLimitMode.Custom, L.T("Custom")),
+    ];
+    private SeedingLimitMode _seedingMode = SeedingLimitMode.ServerDefault;
+    public SeedingLimitMode SeedingMode
+    {
+        get => _seedingMode;
+        set { if (Set(ref _seedingMode, value)) Raise(nameof(IsCustomSeeding)); }
+    }
+    public bool IsCustomSeeding => SeedingMode == SeedingLimitMode.Custom;
+
+    private bool _limitRatio = true;
+    public bool LimitRatio { get => _limitRatio; set => Set(ref _limitRatio, value); }
+    private string _ratioText = "2";
+    public string RatioText { get => _ratioText; set => Set(ref _ratioText, value); }
+
+    private bool _limitSeedingTime;
+    public bool LimitSeedingTime { get => _limitSeedingTime; set => Set(ref _limitSeedingTime, value); }
+    private string _seedingTimeText = "1440";
+    public string SeedingTimeText { get => _seedingTimeText; set => Set(ref _seedingTimeText, value); }
+
+    private bool _limitInactiveTime;
+    public bool LimitInactiveTime { get => _limitInactiveTime; set => Set(ref _limitInactiveTime, value); }
+    private string _inactiveTimeText = "60";
+    public string InactiveTimeText { get => _inactiveTimeText; set => Set(ref _inactiveTimeText, value); }
 
     private bool _chooseMagnetFiles = true;
     public bool ChooseMagnetFiles { get => _chooseMagnetFiles; set => Set(ref _chooseMagnetFiles, value); }
@@ -274,6 +307,7 @@ public sealed class AddTorrentViewModel : Observable
                 AddToTopOfQueue = TopOfQueue,
                 ContentLayout = HasLayout ? Layout : null,
             };
+            ApplySeedingLimits(request);
             // Deselecting files needs the torrent to exist first: add stopped, set priorities, then start.
             var unwanted = Files.Where(f => !f.Wanted).Select(f => f.Index).ToList();
             var selectFiles = Single is not null && unwanted.Count > 0;
@@ -376,6 +410,38 @@ public sealed class AddTorrentViewModel : Observable
             _session.Kick();
         }
         Done?.Invoke();
+    }
+
+    private void ApplySeedingLimits(AddTorrentRequest request)
+    {
+        switch (SeedingMode)
+        {
+            case SeedingLimitMode.ServerDefault:
+                return;
+            case SeedingLimitMode.Unlimited:
+                request.RatioLimit = ShareLimit<double>.Unlimited;
+                request.SeedingTimeLimit = ShareLimit<int>.Unlimited;
+                request.InactiveSeedingTimeLimit = ShareLimit<int>.Unlimited;
+                return;
+            case SeedingLimitMode.Custom:
+                request.RatioLimit = LimitRatio && TryParseDouble(RatioText, out var ratio)
+                    ? ShareLimit<double>.Custom(Math.Max(0, ratio))
+                    : ShareLimit<double>.Unlimited;
+                request.SeedingTimeLimit = LimitSeedingTime && int.TryParse(SeedingTimeText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var mins)
+                    ? ShareLimit<int>.Custom(Math.Max(0, mins))
+                    : ShareLimit<int>.Unlimited;
+                request.InactiveSeedingTimeLimit = LimitInactiveTime && int.TryParse(InactiveTimeText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var idle)
+                    ? ShareLimit<int>.Custom(Math.Max(0, idle))
+                    : ShareLimit<int>.Unlimited;
+                return;
+        }
+    }
+
+    private static bool TryParseDouble(string text, out double value)
+    {
+        var s = text.Trim();
+        return double.TryParse(s, NumberStyles.Float, CultureInfo.CurrentCulture, out value)
+            || double.TryParse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value);
     }
 
     // MARK: Recent save paths (per server)

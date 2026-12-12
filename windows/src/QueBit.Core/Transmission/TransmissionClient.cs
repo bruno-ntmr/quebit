@@ -480,10 +480,41 @@ public sealed class TransmissionClient : ITorrentBackend
         var common = new JObject { ["paused"] = request.StartStopped };
         if (!string.IsNullOrEmpty(request.SavePath)) common["download-dir"] = request.SavePath;
         if (request.Tags.Count > 0 && _rpcVersion >= 17) common["labels"] = JsonValue.Of(request.Tags);
+        var shareArgs = new JObject();
+        switch (request.RatioLimit.Kind)
+        {
+            case ShareLimitKind.Unlimited: shareArgs["seedRatioMode"] = 2; break;
+            case ShareLimitKind.Custom:
+                shareArgs["seedRatioMode"] = 1;
+                shareArgs["seedRatioLimit"] = Math.Max(0, request.RatioLimit.Value);
+                break;
+        }
+        switch (request.InactiveSeedingTimeLimit.Kind)
+        {
+            case ShareLimitKind.Unlimited: shareArgs["seedIdleMode"] = 2; break;
+            case ShareLimitKind.Custom:
+                shareArgs["seedIdleMode"] = 1;
+                shareArgs["seedIdleLimit"] = Math.Max(0, request.InactiveSeedingTimeLimit.Value);
+                break;
+        }
+        var addedHashes = new List<string>();
         foreach (var url in request.Urls)
-            await CallAsync("torrent-add", new JObject(common) { ["filename"] = url }, ct).ConfigureAwait(false);
+        {
+            var reply = await CallAsync("torrent-add", new JObject(common) { ["filename"] = url }, ct).ConfigureAwait(false);
+            if ((reply.Get("torrent-added") ?? reply.Get("torrent-duplicate"))?["hashString"]?.AsString is { } hash)
+                addedHashes.Add(hash);
+        }
         foreach (var file in request.Files)
-            await CallAsync("torrent-add", new JObject(common) { ["metainfo"] = Convert.ToBase64String(file.Data) }, ct).ConfigureAwait(false);
+        {
+            var reply = await CallAsync("torrent-add", new JObject(common) { ["metainfo"] = Convert.ToBase64String(file.Data) }, ct).ConfigureAwait(false);
+            if ((reply.Get("torrent-added") ?? reply.Get("torrent-duplicate"))?["hashString"]?.AsString is { } hash)
+                addedHashes.Add(hash);
+        }
+        if (shareArgs.Count > 0 && addedHashes.Count > 0)
+        {
+            shareArgs["ids"] = Ids(addedHashes);
+            await CallAsync("torrent-set", shareArgs, ct).ConfigureAwait(false);
+        }
     }
 
     // MARK: Server

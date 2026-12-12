@@ -162,6 +162,27 @@ public class ClientTests
         Assert.Contains("name=\"stopped\"\r\n\r\ntrue\r\n", body);
         Assert.Contains("name=\"tags\"\r\n\r\niso,4k\r\n", body);
         Assert.Contains("filename=\"a.torrent\"\r\nContent-Type: application/x-bittorrent", body);
+        Assert.DoesNotContain("ratioLimit", body);
+    }
+
+    [Fact]
+    public async Task AddTorrentWithShareLimits()
+    {
+        var stub = new StubTransport(_ => Ok("Ok."));
+        var client = new QBitClient(Base, "u", "p", stub);
+        var add = new AddTorrentRequest
+        {
+            Urls = ["magnet:?xt=urn:btih:abc"],
+            RatioLimit = ShareLimit<double>.Custom(2.5),
+            SeedingTimeLimit = ShareLimit<int>.Unlimited,
+            InactiveSeedingTimeLimit = ShareLimit<int>.Custom(60),
+        };
+        await client.AddAsync(add);
+
+        var body = stub.Requests[^1].BodyText();
+        Assert.Contains("name=\"ratioLimit\"\r\n\r\n2.5\r\n", body);
+        Assert.Contains("name=\"seedingTimeLimit\"\r\n\r\n-1\r\n", body);
+        Assert.Contains("name=\"inactiveSeedingTimeLimit\"\r\n\r\n60\r\n", body);
     }
 
     [Fact]

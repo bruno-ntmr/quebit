@@ -32,6 +32,16 @@ public readonly record struct ApiVersion(int Major, int Minor, int Patch = 0) : 
 
 public enum ContentLayout { Original, Subfolder, NoSubfolder }
 
+public enum ShareLimitKind { ServerDefault, Unlimited, Custom }
+
+/// <summary>Per-torrent seeding limit override when adding a torrent (share ratio, seeding time, or inactive time).</summary>
+public readonly record struct ShareLimit<T>(ShareLimitKind Kind, T Value = default!) where T : struct
+{
+    public static ShareLimit<T> ServerDefault => new(ShareLimitKind.ServerDefault);
+    public static ShareLimit<T> Unlimited => new(ShareLimitKind.Unlimited);
+    public static ShareLimit<T> Custom(T value) => new(ShareLimitKind.Custom, value);
+}
+
 /// <summary>Parameters for <c>torrents/add</c>.</summary>
 public sealed class AddTorrentRequest
 {
@@ -53,6 +63,12 @@ public sealed class AddTorrentRequest
     public string? Rename { get; set; }
     /// <summary>qBittorrent ≥ 4.6: "MetadataReceived" / "FilesChecked" — the torrent stops by itself then.</summary>
     public string? StopCondition { get; set; }
+    /// <summary>Share ratio after which seeding stops.</summary>
+    public ShareLimit<double> RatioLimit { get; set; } = ShareLimit<double>.ServerDefault;
+    /// <summary>Total seeding time limit in minutes (qBittorrent).</summary>
+    public ShareLimit<int> SeedingTimeLimit { get; set; } = ShareLimit<int>.ServerDefault;
+    /// <summary>Inactive seeding time limit in minutes.</summary>
+    public ShareLimit<int> InactiveSeedingTimeLimit { get; set; } = ShareLimit<int>.ServerDefault;
 
     internal List<(string, string)> FormFields()
     {
@@ -71,6 +87,21 @@ public sealed class AddTorrentRequest
         if (AddToTopOfQueue) f.Add(("addToTopOfQueue", "true"));
         if (!string.IsNullOrEmpty(Rename)) f.Add(("rename", Rename));
         if (StopCondition is not null) f.Add(("stopCondition", StopCondition));
+        switch (RatioLimit.Kind)
+        {
+            case ShareLimitKind.Unlimited: f.Add(("ratioLimit", "-1")); break;
+            case ShareLimitKind.Custom: f.Add(("ratioLimit", Math.Max(0, RatioLimit.Value).ToString(CultureInfo.InvariantCulture))); break;
+        }
+        switch (SeedingTimeLimit.Kind)
+        {
+            case ShareLimitKind.Unlimited: f.Add(("seedingTimeLimit", "-1")); break;
+            case ShareLimitKind.Custom: f.Add(("seedingTimeLimit", Math.Max(0, SeedingTimeLimit.Value).ToString(CultureInfo.InvariantCulture))); break;
+        }
+        switch (InactiveSeedingTimeLimit.Kind)
+        {
+            case ShareLimitKind.Unlimited: f.Add(("inactiveSeedingTimeLimit", "-1")); break;
+            case ShareLimitKind.Custom: f.Add(("inactiveSeedingTimeLimit", Math.Max(0, InactiveSeedingTimeLimit.Value).ToString(CultureInfo.InvariantCulture))); break;
+        }
         return f;
     }
 }
